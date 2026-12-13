@@ -1,0 +1,3741 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>JR西日本・近鉄・Osaka Metro リアル電車運転シミュレーター</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: #040711;
+    color: #f8fafc;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+  }
+  button, select {
+    font-family: inherit;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+
+  /* =========================================================
+     1. MENU SCREEN (#menuScreen)
+     ========================================================= */
+  #menuScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: radial-gradient(circle at 20% 10%, #17153b 0%, #070b18 65%, #03050a 100%);
+    display: flex;
+    flex-direction: column;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+    gap: 7px;
+    overflow: hidden;
+  }
+  .menu-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1px solid #334155;
+    border-radius: 12px;
+    padding: 7px 11px;
+    flex-shrink: 0;
+  }
+  .menu-title {
+    font-size: clamp(12px, 2.2vw, 16px);
+    font-weight: 900;
+    color: #f8fafc;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .menu-badge {
+    font-size: 9.5px;
+    font-weight: 900;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #0284c7, #be123c);
+    color: #fff;
+  }
+  #opTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .mtab {
+    padding: 8px 4px;
+    border-radius: 10px;
+    border: 1.5px solid #334155;
+    background: #0f172a;
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 900;
+  }
+  .mtab.act-jr {
+    background: linear-gradient(135deg, #0369a1, #1e40af);
+    border-color: #38bdf8;
+    color: #fff;
+  }
+  .mtab.act-kintetsu {
+    background: linear-gradient(135deg, #be123c, #9f1239);
+    border-color: #fda4af;
+    color: #fff;
+  }
+  .mtab.act-metro {
+    background: linear-gradient(135deg, #047857, #0f766e);
+    border-color: #34d399;
+    color: #fff;
+  }
+
+  .menu-preview-box {
+    background: #080d1a;
+    border: 1.5px solid #334155;
+    border-radius: 11px;
+    padding: 5px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .preview-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 800;
+    color: #cbd5e1;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #menuSidePreview {
+    width: 100%;
+    height: 70px;
+    display: block;
+    border-radius: 8px;
+    background: #050912;
+  }
+
+  .menu-grid {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(236px, 1fr));
+    gap: 6px;
+    padding-right: 2px;
+  }
+  .m-card-route {
+    background: rgba(15, 23, 42, 0.92);
+    border: 1.5px solid #1e293b;
+    border-radius: 10px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    cursor: pointer;
+  }
+  .m-card-route.selected {
+    background: linear-gradient(135deg, rgba(2, 132, 199, 0.34), rgba(190, 18, 60, 0.34));
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 1px #38bdf8;
+  }
+  .rc-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 5px;
+  }
+  .rc-name {
+    font-size: 11.5px;
+    font-weight: 900;
+    color: #f8fafc;
+    line-height: 1.25;
+  }
+  .rc-tag {
+    font-size: 9px;
+    font-weight: 900;
+    padding: 2px 6px;
+    border-radius: 6px;
+    color: #fff;
+    white-space: nowrap;
+  }
+  .rc-desc {
+    font-size: 9.5px;
+    color: #94a3b8;
+    line-height: 1.3;
+  }
+
+  .menu-controls {
+    background: rgba(15, 23, 42, 0.96);
+    border: 1.5px solid #334155;
+    border-radius: 12px;
+    padding: 7px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .menu-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .menu-row-3 {
+    display: grid;
+    grid-template-columns: 1.4fr 0.8fr 0.8fr;
+    gap: 6px;
+  }
+  .dir-btn {
+    padding: 7px 6px;
+    border-radius: 9px;
+    border: 1.5px solid #334155;
+    background: #0f172a;
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 900;
+    text-align: center;
+  }
+  .dir-btn.on-dn {
+    background: linear-gradient(135deg, #0284c7, #1d4ed8);
+    border-color: #7dd3fc;
+    color: #fff;
+  }
+  .dir-btn.on-up {
+    background: linear-gradient(135deg, #d97706, #b45309);
+    border-color: #fcd34d;
+    color: #fff;
+  }
+  .menu-sel {
+    width: 100%;
+    padding: 7px;
+    border-radius: 9px;
+    border: 1.5px solid #334155;
+    background: #090f1d;
+    color: #f8fafc;
+    font-size: 11px;
+    font-weight: 800;
+  }
+  #btnStartSim {
+    width: 100%;
+    padding: 12px 8px;
+    border-radius: 11px;
+    border: 1.5px solid #6ee7b7;
+    background: linear-gradient(135deg, #059669, #0284c7);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    box-shadow: 0 6px 20px rgba(16, 185, 129, 0.38);
+  }
+
+  /* =========================================================
+     2. COCKPIT SCREEN (#cabScreen)
+     ========================================================= */
+  #cabScreen {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    overflow: hidden;
+    background: #03060d;
+    display: none;
+    flex-direction: column;
+  }
+  #simCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 1;
+    touch-action: none;
+  }
+
+  /* Informational HUD: STRICT pointer-events: none */
+  #hudLayer {
+    position: fixed;
+    top: max(6px, env(safe-area-inset-top));
+    left: 8px;
+    right: 8px;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    pointer-events: none;
+  }
+  .hud-top-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 6px;
+    flex-wrap: wrap;
+    pointer-events: none;
+  }
+  #hudTopLeft {
+    background: rgba(7, 12, 24, 0.88);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 5px 9px;
+    display: flex;
+    gap: 9px;
+    align-items: center;
+    pointer-events: none;
+  }
+  .stop-gauge-wrap {
+    width: min(460px, 60vw);
+    background: rgba(6, 11, 22, 0.90);
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 4px 9px;
+    pointer-events: none;
+  }
+  .sg-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 10px;
+    font-weight: 900;
+    color: #e2e8f0;
+    margin-bottom: 3px;
+    gap: 6px;
+  }
+  .sg-bar {
+    position: relative;
+    height: 8px;
+    background: #0f172a;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid #1e293b;
+  }
+  .sg-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #38bdf8, #10b981, #facc15);
+  }
+  .sg-target {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 8%;
+    width: 3px;
+    background: #ef4444;
+  }
+  .sig-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 9px;
+    font-weight: 900;
+    background: #090d16;
+    border: 1px solid #475569;
+  }
+  .sig-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  #paBanner {
+    margin: 0 auto;
+    width: min(630px, 94vw);
+    background: linear-gradient(135deg, rgba(88, 28, 135, 0.94), rgba(15, 23, 42, 0.95));
+    border: 1.5px solid #e879f9;
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 10px;
+    font-weight: 800;
+    color: #fdf4ff;
+    line-height: 1.35;
+    pointer-events: none;
+    display: none;
+  }
+  #eventBanner {
+    margin: 0 auto;
+    width: min(550px, 92vw);
+    background: linear-gradient(135deg, rgba(153, 27, 27, 0.95), rgba(120, 53, 15, 0.95));
+    border: 1.5px solid #facc15;
+    border-radius: 10px;
+    padding: 5px 10px;
+    font-size: 10px;
+    font-weight: 900;
+    color: #fef9c3;
+    text-align: center;
+    pointer-events: none;
+    display: none;
+  }
+
+  /* Upper-Left Driver Timetable (スタフ) */
+  #cabStaffPanel {
+    position: fixed;
+    top: calc(max(6px, env(safe-area-inset-top)) + 58px);
+    left: 8px;
+    z-index: 25;
+    width: 184px;
+    max-height: 196px;
+    background: rgba(248, 250, 252, 0.95);
+    color: #0f172a;
+    border: 2px solid #1e293b;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+    display: flex;
+    flex-direction: column;
+    pointer-events: none;
+  }
+  #cabStaffPanel.expanded {
+    width: min(320px, 90vw);
+    max-height: 55dvh;
+    z-index: 45;
+  }
+  .staff-hdr {
+    background: #0f172a;
+    color: #f8fafc;
+    padding: 5px 7px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 9px;
+    font-weight: 900;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  .staff-sub {
+    background: #e2e8f0;
+    color: #1e293b;
+    padding: 2px 7px;
+    font-size: 8px;
+    font-weight: 900;
+    border-bottom: 1px solid #94a3b8;
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  #cabStaffPanelBody {
+    overflow: hidden;
+    flex: 1;
+    font-size: 9px;
+    pointer-events: none;
+  }
+  #cabStaffPanel.expanded #cabStaffPanelBody {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    pointer-events: auto;
+  }
+  .st-row {
+    display: grid;
+    grid-template-columns: 30px 1fr 44px 24px;
+    align-items: center;
+    gap: 2px;
+    padding: 3px 5px;
+    border-bottom: 1px solid #cbd5e1;
+    font-weight: 800;
+  }
+  .st-row.stop { background: #ffffff; color: #0f172a; }
+  .st-row.pass { background: #1e293b; color: #94a3b8; }
+  .st-row.curr { background: #fef08a !important; color: #713f12 !important; outline: 2px solid #eab308; outline-offset: -2px; }
+  .st-badge { font-size: 8px; font-weight: 900; padding: 1px 3px; border-radius: 4px; text-align: center; }
+  .st-badge.b-stop { background: #dc2626; color: #fff; }
+  .st-badge.b-pass { background: #334155; color: #cbd5e1; }
+  .st-badge.b-wait { background: #d97706; color: #fff; }
+  .st-badge.b-sng { background: #0284c7; color: #fff; }
+
+  /* =========================================================
+     3. RIGHT-SIDE MASTER CONTROLLER DECK (#rightControlDeck)
+     ========================================================= */
+  #rightControlDeck {
+    position: fixed;
+    right: max(8px, env(safe-area-inset-right));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    z-index: 40;
+    width: min(348px, 95vw);
+    background: rgba(7, 12, 24, 0.94);
+    border: 1.5px solid #334155;
+    border-radius: 14px;
+    padding: 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
+    pointer-events: auto;
+  }
+  .deck-status-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    background: #050912;
+    border: 1px solid #1e293b;
+    border-radius: 8px;
+    padding: 4px 7px;
+    font-size: 9.5px;
+    font-weight: 900;
+  }
+  #btnFastGo {
+    width: 100%;
+    padding: 11px 8px;
+    border-radius: 10px;
+    border: 1.5px solid #6ee7b7;
+    background: linear-gradient(135deg, #059669, #0284c7);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.03em;
+  }
+  .mc-body-split {
+    display: grid;
+    grid-template-columns: 1fr 54px;
+    gap: 6px;
+    align-items: stretch;
+  }
+  .notch-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .n-btn {
+    padding: 8px 2px;
+    border-radius: 7px;
+    border: 1px solid #334155;
+    background: #0f172a;
+    color: #cbd5e1;
+    font-size: 10px;
+    font-weight: 900;
+    text-align: center;
+  }
+  .n-btn.p { border-color: #0284c7; color: #7dd3fc; }
+  .n-btn.n { border-color: #64748b; color: #f8fafc; }
+  .n-btn.b { border-color: #dc2626; color: #fca5a5; }
+  .n-btn.eb { background: #450a0a; border-color: #ef4444; color: #fecaca; }
+  .n-btn.act { background: #facc15 !important; color: #0f172a !important; border-color: #fef08a !important; }
+
+  #mcTrack {
+    position: relative;
+    background: #050912;
+    border: 1.5px solid #475569;
+    border-radius: 10px;
+    touch-action: none;
+    cursor: ns-resize;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 0;
+    min-height: 106px;
+  }
+  .mc-tick { font-size: 7.5px; font-weight: 900; color: #64748b; pointer-events: none; }
+  #mcHandle {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    height: 20px;
+    top: 62%;
+    transform: translateY(-50%);
+    background: linear-gradient(180deg, #f8fafc, #94a3b8);
+    border: 1.5px solid #0f172a;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 8.5px;
+    font-weight: 900;
+    color: #0f172a;
+    pointer-events: none;
+  }
+
+  .quick-cab-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3.5px;
+  }
+  .q-btn {
+    padding: 6px 1px;
+    border-radius: 7px;
+    border: 1px solid #334155;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 9px;
+    font-weight: 900;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .q-btn.mel { background: #0f766e; border-color: #5eead4; }
+  .q-btn.pa { background: #7e22ce; border-color: #e9d5ff; }
+  .q-btn.horn { background: #1d4ed8; border-color: #93c5fd; }
+  .q-btn.menu { background: #334155; border-color: #94a3b8; }
+
+  #voiceModal {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(5, 8, 17, 0.88);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 12px;
+  }
+  .m-card {
+    width: 100%;
+    max-width: 410px;
+    background: #0f172a;
+    border: 1.5px solid #334155;
+    border-radius: 14px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  .v-opt-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .v-pitch-btn {
+    background: #1e293b;
+    border: 1.5px solid #475569;
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 8px 4px;
+    font-size: 10px;
+    font-weight: 900;
+  }
+  .v-pitch-btn.act {
+    background: #db2777;
+    border-color: #fbcfe8;
+    color: #fff;
+  }
+
+  #toastBox {
+    position: fixed;
+    bottom: 14px;
+    left: 12px;
+    z-index: 90;
+    background: rgba(15, 23, 42, 0.95);
+    border: 1px solid #38bdf8;
+    color: #f8fafc;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 10.5px;
+    font-weight: 800;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    max-width: 56vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+
+<!-- =========================================================
+     1. MENU SCREEN (#menuScreen)
+     ========================================================= -->
+<div id="menuScreen">
+  <div class="menu-header">
+    <div class="menu-title">
+      <span>🚆 JR西日本・近鉄・Osaka Metro リアル電車運転シミュレーター</span>
+      <span class="menu-badge">iOS / Android / PC 完全対応</span>
+    </div>
+    <button type="button" class="q-btn pa" style="padding:6px 10px;font-size:10px" id="btnMenuVoiceTest">🎙️ 女性声試聴</button>
+  </div>
+
+  <div id="opTabs">
+    <button type="button" class="mtab act-jr" id="tabJR">🔴 JR西日本 (13路線・快速/支線)</button>
+    <button type="button" class="mtab" id="tabKintetsu">🔵 近鉄 (10系統・特急/8A系)</button>
+    <button type="button" class="mtab" id="tabMetro">🚇 Osaka Metro (全9路線・上下)</button>
+  </div>
+
+  <div class="menu-preview-box">
+    <div class="preview-meta">
+      <span id="previewTitle">新快速（姫路〜米原 67駅）</span>
+      <span id="previewSpec" style="color:#7dd3fc">12両編成 | 最高 130km/h | 電動ドア</span>
+    </div>
+    <canvas id="menuSidePreview"></canvas>
+  </div>
+
+  <div class="menu-grid" id="menuRouteList"></div>
+
+  <div class="menu-controls">
+    <div class="menu-row-2">
+      <button type="button" class="dir-btn on-dn" id="menuDirDown">⬇ 上り・大阪/京都/名古屋方面</button>
+      <button type="button" class="dir-btn" id="menuDirUp">⬆ 下り・三ノ宮/姫路/難波方面</button>
+    </div>
+    <div class="menu-row-3">
+      <select class="menu-sel" id="menuStartStation" aria-label="出発駅"></select>
+      <select class="menu-sel" id="menuWeather" aria-label="天候・時間帯">
+        <option value="clear">☀️ 晴れ（昼）</option>
+        <option value="rain">🌧️ 雨天（ワイパー）</option>
+        <option value="evening">🌇 夕暮れ</option>
+        <option value="night">🌙 夜間</option>
+      </select>
+      <select class="menu-sel" id="menuStructureInfo" aria-label="区間構造">
+        <option value="auto">🛤️ 実路線構造自動</option>
+      </select>
+    </div>
+    <button type="button" id="btnStartSim">🚀 この路線で運転開始</button>
+  </div>
+</div>
+
+<!-- =========================================================
+     2. COCKPIT SCREEN (#cabScreen)
+     ========================================================= -->
+<div id="cabScreen">
+  <canvas id="simCanvas"></canvas>
+
+  <!-- Informational HUD Layer (pointer-events: none) -->
+  <div id="hudLayer">
+    <div class="hud-top-row">
+      <div id="hudTopLeft">
+        <div>
+          <div style="font-size:8px;color:#94a3b8;font-weight:800">SPEED / LIMIT</div>
+          <div style="font-size:18px;font-weight:900;color:#38bdf8;line-height:1"><span id="hudSpeed">0.0</span><span style="font-size:9px"> km/h</span></div>
+          <div style="font-size:8.5px;color:#facc15;font-weight:800" id="hudLimit">制限 130 km/h</div>
+        </div>
+        <div style="border-left:1px solid #334155;padding-left:8px">
+          <div style="font-size:8px;color:#94a3b8;font-weight:800">NOTCH / SIGNAL</div>
+          <div style="font-size:15px;font-weight:900;color:#facc15;line-height:1.1" id="hudNotch">N (惰行)</div>
+          <div style="display:flex;align-items:center;gap:5px;margin-top:2px">
+            <span style="font-size:8.5px;color:#fca5a5;font-weight:900" id="hudDoorState">🚪 開扉中</span>
+            <span class="sig-pill"><span class="sig-dot" id="hudSigDot" style="background:#10b981"></span><span id="hudSigText">進行 G</span></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stop-gauge-wrap">
+        <div class="sg-top">
+          <span id="hudNextStation">次駅: 加古川（1番線）</span>
+          <span id="hudStopMark">停目 ◆12</span>
+          <span id="hudRemainDist" style="color:#38bdf8">2,400.0 m</span>
+        </div>
+        <div class="sg-bar">
+          <div class="sg-fill" id="sgFill"></div>
+          <div class="sg-target"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="paBanner"></div>
+    <div id="eventBanner"></div>
+  </div>
+
+  <!-- Upper-Left Cab Driver Timetable (スタフ) -->
+  <div id="cabStaffPanel">
+    <div class="staff-hdr" id="staffHeaderToggle">
+      <span>📋 運転士スタフ (T)</span>
+      <span id="staffExpandLbl">拡大 ⤢</span>
+    </div>
+    <div class="staff-sub">
+      <span id="spRouteName">新快速</span>
+      <span id="spConsist">12両 | ◆12</span>
+    </div>
+    <div id="cabStaffPanelBody"></div>
+  </div>
+
+  <!-- Right-Side Master Controller Deck (#rightControlDeck) -->
+  <div id="rightControlDeck">
+    <div class="deck-status-strip">
+      <span id="deckRouteLabel" style="color:#7dd3fc">新快速 12両 | 複々線</span>
+      <span id="deckSafetyBadge" style="color:#34d399">ATS-P [G] | 60fps</span>
+    </div>
+
+    <button type="button" id="btnFastGo">🚀 発車 / 加速 ＋</button>
+
+    <div class="mc-body-split">
+      <div class="notch-grid" id="notchButtons">
+        <button type="button" class="n-btn p" data-n="4">P4</button>
+        <button type="button" class="n-btn p" data-n="3">P3</button>
+        <button type="button" class="n-btn p" data-n="2">P2</button>
+        <button type="button" class="n-btn p" data-n="1">P1</button>
+        <button type="button" class="n-btn n act" data-n="0">N (惰行)</button>
+        <button type="button" class="n-btn b" data-n="-2">B1-3</button>
+        <button type="button" class="n-btn b" data-n="-5">B4-6</button>
+        <button type="button" class="n-btn b" data-n="-7">B7</button>
+        <button type="button" class="n-btn eb" data-n="-8">EB (非常)</button>
+      </div>
+
+      <div id="mcTrack" aria-label="マスターコントローラーレバー">
+        <span class="mc-tick">P4</span>
+        <span class="mc-tick">P1</span>
+        <span class="mc-tick">N</span>
+        <span class="mc-tick">B4</span>
+        <span class="mc-tick">EB</span>
+        <div id="mcHandle">N</div>
+      </div>
+    </div>
+
+    <div class="quick-cab-grid">
+      <button type="button" class="q-btn" id="btnDoor">🚪 ドア開閉</button>
+      <button type="button" class="q-btn mel" id="btnApproachMel">🎵 接近</button>
+      <button type="button" class="q-btn mel" id="btnDepartMel">🎶 発車メロ</button>
+      <button type="button" class="q-btn pa" id="btnOnboardPA">📢 車内放送</button>
+      <button type="button" class="q-btn pa" id="btnStationPA">🚉 駅放送</button>
+      <button type="button" class="q-btn horn" id="btnHorn">📯 警笛</button>
+      <button type="button" class="q-btn horn" id="btnMHorn">🎺 Mホーン</button>
+      <button type="button" class="q-btn" id="btnWeather">🌧️ 天候</button>
+      <button type="button" class="q-btn pa" id="btnVoiceCfg">🎙️ 声設定</button>
+      <button type="button" class="q-btn menu" id="btnBackMenu">📋 メニュー</button>
+    </div>
+  </div>
+</div>
+
+<!-- Voice Settings Modal (#voiceModal) -->
+<div id="voiceModal">
+  <div class="m-card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <div style="font-size:14px;font-weight:900;color:#f8fafc">🎙️ 女性アナウンス音声設定</div>
+      <button type="button" id="btnCloseVoiceModal" class="q-btn" style="padding:5px 9px">✕ 閉じる</button>
+    </div>
+    <div style="font-size:10px;color:#cbd5e1;line-height:1.4">日本語女性ボイス（Kyoko / Nanami / Haruka / Google 日本語等）と声の高さを選択してテスト再生できます。</div>
+    <select id="voiceSelect" class="menu-sel"></select>
+    <div class="v-opt-row" id="voicePitchRow">
+      <button type="button" class="v-pitch-btn" data-pitch="1.25">標準女性 1.25</button>
+      <button type="button" class="v-pitch-btn act" data-pitch="1.35">明るめ女性 1.35</button>
+      <button type="button" class="v-pitch-btn" data-pitch="1.48">高音放送 1.48</button>
+    </div>
+    <button type="button" id="btnModalVoiceTest" style="background:linear-gradient(135deg,#db2777,#7e22ce);color:#fff;border:1.5px solid #fbcfe8;border-radius:10px;padding:10px;font-size:12px;font-weight:900">▶ 女性声テスト再生</button>
+  </div>
+</div>
+
+<div id="toastBox"></div>
+
+<script>
+(() => {
+  "use strict";
+
+  /* =========================================================
+     0. UNIVERSAL CROSS-PLATFORM HELPERS (iOS Safari / Android / PC)
+     ========================================================= */
+  function fillRoundRect(ctx, x, y, w, h, r) {
+    const rad = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.arcTo(x + w, y, x + w, y + rad, rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.arcTo(x + w, y + h, x + w - rad, y + h, rad);
+    ctx.lineTo(x + rad, y + h);
+    ctx.arcTo(x, y + h, x, y + h - rad, rad);
+    ctx.lineTo(x, y + rad);
+    ctx.arcTo(x, y, x + rad, y, rad);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  function strokeRoundRect(ctx, x, y, w, h, r) {
+    const rad = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.arcTo(x + w, y, x + w, y + rad, rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.arcTo(x + w, y + h, x + w - rad, y + h, rad);
+    ctx.lineTo(x + rad, y + h);
+    ctx.arcTo(x, y + h, x, y + h - rad, rad);
+    ctx.lineTo(x, y + rad);
+    ctx.arcTo(x, y, x + rad, y, rad);
+    ctx.closePath();
+    ctx.stroke();
+  }
+
+  function bindSafeTap(el, fn) {
+    if (!el) return;
+    let lastFire = 0;
+    const invoke = (e) => {
+      const now = Date.now();
+      if (now - lastFire < 220) return;
+      lastFire = now;
+      fn(e);
+    };
+    el.addEventListener("touchend", (e) => {
+      if (e.cancelable) e.preventDefault();
+      invoke(e);
+    }, { passive: false });
+    el.addEventListener("click", (e) => {
+      invoke(e);
+    });
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toastBox");
+    if (!t) return;
+    t.textContent = msg;
+    t.style.opacity = "1";
+    clearTimeout(t._tm);
+    t._tm = setTimeout(() => { t.style.opacity = "0"; }, 2500);
+  }
+
+  /* =========================================================
+     1. 32 BIDIRECTIONAL ROUTE SYSTEMS (JR WEST 13 + KINTETSU 10 + METRO 9)
+     ========================================================= */
+  function buildStations(list, defaultDist = 1800, codePrefix = "A") {
+    return list.map((item, idx) => {
+      const code = `${codePrefix}${String(idx + 1).padStart(2, "0")}`;
+      if (typeof item === "string") {
+        return {
+          name: item, code, dist: idx === 0 ? 0 : defaultDist, stop: true,
+          track: (idx % 2 === 0 ? 1 : 2), lim: 110, env: "urban",
+          psd: false, singleTrack: false, refuge: false, splitHineno: false,
+          suzakuGate: false, passingLoop: false, grade: 0, junctionRoute: "",
+          structType: "viaduct", tunnelName: ""
+        };
+      }
+      return Object.assign({
+        name: "駅", code, dist: idx === 0 ? 0 : defaultDist, stop: true,
+        track: 1, lim: 120, env: "urban",
+        psd: false, singleTrack: false, refuge: false, splitHineno: false,
+        suzakuGate: false, passingLoop: false, grade: 0, junctionRoute: "",
+        structType: item.env === "tunnel" ? "tunnel" : (item.env === "coastal_bridge" ? "truss" : "viaduct"),
+        tunnelName: item.env === "tunnel" ? "地下シールド区間" : ""
+      }, item);
+    });
+  }
+
+  function mirrorStations(sts) {
+    const rev = [...sts].reverse();
+    return rev.map((st, idx) => ({
+      ...st,
+      dist: idx === 0 ? 0 : (sts[sts.length - idx] ? sts[sts.length - idx].dist : 1800),
+      track: st.track === 1 ? 2 : (st.track === 2 ? 1 : st.track),
+      grade: -(st.grade || 0)
+    }));
+  }
+
+  /* ---------------- JR WEST (13 SERVICES) ---------------- */
+  const TOKAIDO_67_RAW = [
+    { name:"姫路", code:"JR-A85", stop:true, track:5, lim:130, env:"urban", structType:"viaduct" },
+    { name:"東姫路", code:"JR-A84", stop:false, track:5, lim:130, env:"urban", structType:"viaduct" },
+    { name:"御着", code:"JR-A83", stop:false, track:5, lim:130, env:"suburb", structType:"ground" },
+    { name:"ひめじ別所", code:"JR-A82", stop:false, track:5, lim:130, env:"suburb", structType:"ground" },
+    { name:"曽根", code:"JR-A81", stop:false, track:5, lim:130, env:"suburb", structType:"ground" },
+    { name:"宝殿", code:"JR-A80", stop:false, track:5, lim:130, env:"suburb", structType:"ground" },
+    { name:"加古川", code:"JR-A79", stop:true, track:1, lim:130, env:"urban", structType:"viaduct" },
+    { name:"東加古川", code:"JR-A78", stop:false, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"土山", code:"JR-A77", stop:false, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"魚住", code:"JR-A76", stop:false, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"大久保", code:"JR-A75", stop:false, track:1, lim:130, env:"suburb", refuge:true, structType:"ground" },
+    { name:"西明石", code:"JR-A74", stop:true, track:1, lim:130, env:"urban", refuge:true, structType:"ground" },
+    { name:"明石", code:"JR-A73", stop:true, track:3, lim:130, env:"coastal", structType:"viaduct" },
+    { name:"朝霧", code:"JR-A72", stop:false, track:3, lim:130, env:"coastal", structType:"ground" },
+    { name:"舞子", code:"JR-A71", stop:false, track:3, lim:130, env:"coastal_bridge", structType:"truss" },
+    { name:"垂水", code:"JR-A70", stop:false, track:3, lim:130, env:"coastal", structType:"viaduct" },
+    { name:"塩屋", code:"JR-A69", stop:false, track:3, lim:130, env:"coastal", structType:"ground" },
+    { name:"須磨", code:"JR-A68", stop:false, track:3, lim:130, env:"coastal", refuge:true, structType:"ground" },
+    { name:"須磨海浜公園", code:"JR-A67", stop:false, track:3, lim:130, env:"coastal", structType:"ground" },
+    { name:"鷹取", code:"JR-A66", stop:false, track:3, lim:130, env:"urban", structType:"ground" },
+    { name:"新長田", code:"JR-A65", stop:false, track:3, lim:130, env:"urban", structType:"viaduct" },
+    { name:"兵庫", code:"JR-A64", stop:false, track:3, lim:130, env:"urban", structType:"viaduct" },
+    { name:"神戸", code:"JR-A63", stop:true, track:2, lim:120, env:"urban", structType:"viaduct" },
+    { name:"元町", code:"JR-A62", stop:false, track:2, lim:120, env:"urban", structType:"viaduct" },
+    { name:"三ノ宮", code:"JR-A61", stop:true, track:1, lim:130, env:"urban", structType:"viaduct" },
+    { name:"灘", code:"JR-A60", stop:false, track:1, lim:130, env:"urban", structType:"viaduct" },
+    { name:"摩耶", code:"JR-A59", stop:false, track:1, lim:130, env:"urban", structType:"ground" },
+    { name:"六甲道", code:"JR-A58", stop:false, track:1, lim:130, env:"urban", refuge:true, structType:"viaduct" },
+    { name:"住吉", code:"JR-A57", stop:false, track:1, lim:130, env:"urban", structType:"viaduct" },
+    { name:"摂津本山", code:"JR-A56", stop:false, track:1, lim:130, env:"urban", structType:"ground" },
+    { name:"甲南山手", code:"JR-A55", stop:false, track:1, lim:130, env:"urban", structType:"ground" },
+    { name:"芦屋", code:"JR-A54", stop:true, track:1, lim:130, env:"urban", refuge:true, structType:"ground" },
+    { name:"さくら夙川", code:"JR-A53", stop:false, track:1, lim:130, env:"urban", structType:"viaduct" },
+    { name:"西宮", code:"JR-A52", stop:false, track:1, lim:130, env:"urban", refuge:true, structType:"viaduct" },
+    { name:"甲子園口", code:"JR-A51", stop:false, track:1, lim:130, env:"urban", refuge:true, structType:"viaduct" },
+    { name:"立花", code:"JR-A50", stop:false, track:1, lim:130, env:"urban", structType:"ground" },
+    { name:"尼崎", code:"JR-A49", stop:true, track:3, lim:130, env:"urban", refuge:true, junctionRoute:"JR神戸線", structType:"ground" },
+    { name:"塚本", code:"JR-A48", stop:false, track:3, lim:130, env:"urban", structType:"truss" },
+    { name:"大阪", code:"JR-A47", stop:true, track:8, lim:120, env:"skyline", structType:"viaduct" },
+    { name:"新大阪", code:"JR-A46", stop:true, track:13, lim:130, env:"skyline", structType:"truss" },
+    { name:"東淀川", code:"JR-A45", stop:false, track:13, lim:130, env:"urban", structType:"ground" },
+    { name:"吹田", code:"JR-A44", stop:false, track:13, lim:130, env:"urban", refuge:true, structType:"ground" },
+    { name:"岸辺", code:"JR-A43", stop:false, track:13, lim:130, env:"urban", structType:"ground" },
+    { name:"千里丘", code:"JR-A42", stop:false, track:13, lim:130, env:"urban", refuge:true, structType:"ground" },
+    { name:"茨木", code:"JR-A41", stop:false, track:13, lim:130, env:"urban", refuge:true, structType:"ground" },
+    { name:"JR総持寺", code:"JR-A40", stop:false, track:13, lim:130, env:"urban", structType:"ground" },
+    { name:"摂津富田", code:"JR-A39", stop:false, track:13, lim:130, env:"urban", structType:"ground" },
+    { name:"高槻", code:"JR-A38", stop:true, track:1, lim:130, env:"urban", psd:true, refuge:true, structType:"ground" },
+    { name:"島本", code:"JR-A37", stop:false, track:1, lim:130, env:"mountain", structType:"ground" },
+    { name:"山崎", code:"JR-A36", stop:false, track:1, lim:130, env:"mountain", structType:"ground" },
+    { name:"長岡京", code:"JR-A35", stop:false, track:1, lim:130, env:"suburb", refuge:true, structType:"ground" },
+    { name:"向日町", code:"JR-A34", stop:false, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"桂川", code:"JR-A33", stop:false, track:1, lim:130, env:"urban", structType:"truss" },
+    { name:"西大路", code:"JR-A32", stop:false, track:1, lim:130, env:"urban", structType:"viaduct" },
+    { name:"京都", code:"JR-A31", stop:true, track:2, lim:130, env:"urban", structType:"tunnel", tunnelName:"東山トンネル 1,865m" },
+    { name:"山科", code:"JR-A30", stop:true, track:2, lim:130, env:"mountain", refuge:true, junctionRoute:"琵琶湖線", structType:"tunnel", tunnelName:"逢坂山トンネル 2,325m" },
+    { name:"大津", code:"JR-A29", stop:true, track:2, lim:130, env:"suburb", structType:"ground" },
+    { name:"膳所", code:"JR-A28", stop:false, track:2, lim:130, env:"suburb", refuge:true, structType:"ground" },
+    { name:"石山", code:"JR-A27", stop:true, track:2, lim:130, env:"suburb", structType:"truss" },
+    { name:"瀬田", code:"JR-A26", stop:false, track:2, lim:130, env:"suburb", structType:"ground" },
+    { name:"南草津", code:"JR-A25", stop:true, track:2, lim:130, env:"suburb", structType:"ground" },
+    { name:"草津", code:"JR-A24", stop:true, track:3, lim:130, env:"suburb", refuge:true, structType:"ground" },
+    { name:"栗東", code:"JR-A23", stop:false, track:3, lim:130, env:"suburb", structType:"ground" },
+    { name:"守山", code:"JR-A22", stop:true, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"野洲", code:"JR-A21", stop:true, track:1, lim:130, env:"suburb", refuge:true, structType:"ground" },
+    { name:"篠原", code:"JR-A20", stop:false, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"近江八幡", code:"JR-A19", stop:true, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"安土", code:"JR-A18", stop:false, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"能登川", code:"JR-A17", stop:true, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"稲枝", code:"JR-A16", stop:false, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"河瀬", code:"JR-A15", stop:false, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"南彦根", code:"JR-A14", stop:false, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"彦根", code:"JR-A13", stop:true, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"米原", code:"JR-A12", stop:true, track:2, lim:130, env:"mountain", structType:"ground" }
+  ];
+
+  const SHINKAISOKU_STS = buildStations(TOKAIDO_67_RAW, 2400, "JR-A");
+  const LTD_EXP_NAMES = new Set(["姫路","明石","三ノ宮","大阪","新大阪","高槻","京都","山科","大津","草津","守山","野洲","近江八幡","彦根","米原"]);
+  const LTD_EXP_STS = SHINKAISOKU_STS.map(s => ({ ...s, stop: LTD_EXP_NAMES.has(s.name) }));
+  const LOCAL_67_STS = SHINKAISOKU_STS.map((s, idx) => ({ ...s, stop: true, track: (idx % 2 === 0 ? 4 : 5), lim: 120 }));
+
+  const KOSEI_STS = buildStations([
+    { name:"姫路", code:"JR-A85", stop:true, track:5, lim:130, env:"urban", structType:"viaduct" },
+    { name:"加古川", code:"JR-A79", stop:true, track:1, lim:130, env:"urban", structType:"viaduct" },
+    { name:"西明石", code:"JR-A74", stop:true, track:1, lim:130, env:"urban", structType:"ground" },
+    { name:"明石", code:"JR-A73", stop:true, track:3, lim:130, env:"coastal", structType:"viaduct" },
+    { name:"神戸", code:"JR-A63", stop:true, track:2, lim:120, env:"urban", structType:"viaduct" },
+    { name:"三ノ宮", code:"JR-A61", stop:true, track:1, lim:130, env:"urban", structType:"viaduct" },
+    { name:"芦屋", code:"JR-A54", stop:true, track:1, lim:130, env:"urban", structType:"ground" },
+    { name:"尼崎", code:"JR-A49", stop:true, track:3, lim:130, env:"urban", structType:"ground" },
+    { name:"大阪", code:"JR-A47", stop:true, track:8, lim:120, env:"skyline", structType:"viaduct" },
+    { name:"新大阪", code:"JR-A46", stop:true, track:13, lim:130, env:"skyline", structType:"truss" },
+    { name:"高槻", code:"JR-A38", stop:true, track:1, lim:130, env:"urban", psd:true, structType:"ground" },
+    { name:"京都", code:"JR-B31", stop:true, track:2, lim:130, env:"urban", structType:"tunnel", tunnelName:"東山トンネル 1,865m" },
+    { name:"山科", code:"JR-B30", stop:true, track:3, lim:130, env:"mountain", junctionRoute:"湖西線", structType:"tunnel", tunnelName:"長等山トンネル 3,038m" },
+    { name:"大津京", code:"JR-B29", stop:true, track:1, lim:130, env:"suburb", structType:"viaduct" },
+    { name:"比叡山坂本", code:"JR-B27", stop:true, track:1, lim:130, env:"mountain", structType:"viaduct" },
+    { name:"おごと温泉", code:"JR-B26", stop:true, track:1, lim:130, env:"suburb", structType:"viaduct" },
+    { name:"堅田", code:"JR-B25", stop:true, track:1, lim:130, env:"suburb", structType:"viaduct" },
+    { name:"近江舞子", code:"JR-B19", stop:true, track:1, lim:130, env:"coastal", structType:"viaduct" }
+  ], 2800, "JR-B");
+
+  const LOOP_STS = buildStations([
+    { name:"大阪", code:"JR-O11", track:1, lim:95, env:"skyline", structType:"viaduct" },
+    { name:"天満", code:"JR-O10", track:1, lim:95, env:"urban", structType:"viaduct" },
+    { name:"桜ノ宮", code:"JR-O09", track:1, lim:95, env:"urban", structType:"truss" },
+    { name:"京橋", code:"JR-O08", track:3, lim:95, env:"skyline", psd:true, structType:"viaduct" },
+    { name:"大阪城公園", code:"JR-O07", track:1, lim:95, env:"urban", structType:"ground" },
+    { name:"森ノ宮", code:"JR-O06", track:1, lim:95, env:"urban", structType:"viaduct" },
+    { name:"玉造", code:"JR-O05", track:1, lim:95, env:"urban", structType:"viaduct" },
+    { name:"鶴橋", code:"JR-O04", track:1, lim:95, env:"urban", psd:true, structType:"viaduct" },
+    { name:"桃谷", code:"JR-O03", track:1, lim:95, env:"urban", structType:"viaduct" },
+    { name:"寺田町", code:"JR-O02", track:1, lim:95, env:"urban", structType:"viaduct" },
+    { name:"天王寺", code:"JR-O01", track:11, lim:95, env:"skyline", structType:"ground" },
+    { name:"新今宮", code:"JR-O19", track:4, lim:95, env:"urban", structType:"viaduct" },
+    { name:"今宮", code:"JR-O18", track:2, lim:95, env:"urban", structType:"viaduct" },
+    { name:"芦原橋", code:"JR-O17", track:1, lim:95, env:"urban", structType:"viaduct" },
+    { name:"大正", code:"JR-O16", track:1, lim:95, env:"urban", structType:"truss" },
+    { name:"弁天町", code:"JR-O15", track:1, lim:95, env:"skyline", structType:"viaduct" },
+    { name:"西九条", code:"JR-O14", track:3, lim:95, env:"urban", psd:true, structType:"truss" },
+    { name:"野田", code:"JR-O13", track:1, lim:95, env:"urban", structType:"viaduct" },
+    { name:"福島", code:"JR-O12", track:1, lim:95, env:"skyline", structType:"viaduct" },
+    { name:"大阪（1周達成）", code:"JR-O11", track:2, lim:95, env:"skyline", structType:"viaduct" }
+  ], 1100, "JR-O");
+
+  const YUMESAKI_STS = buildStations([
+    { name:"西九条（中線2・3番）", code:"JR-P14", track:2, lim:85, env:"urban", psd:true, singleTrack:false, junctionRoute:"ゆめ咲線", structType:"viaduct" },
+    { name:"安治川口", code:"JR-P15", track:1, lim:85, env:"suburb", singleTrack:true, passingLoop:true, structType:"ground" },
+    { name:"ユニバーサルシティ", code:"JR-P16", track:1, lim:85, env:"skyline", singleTrack:true, structType:"ground" },
+    { name:"桜島", code:"JR-P17", track:1, lim:85, env:"coastal", singleTrack:true, structType:"ground" }
+  ], 1300, "JR-P");
+
+  const KANKU_RAPID_STS = buildStations([
+    { name:"大阪", code:"JR-O11", stop:true, track:1, lim:100, env:"skyline", structType:"viaduct" },
+    { name:"福島", code:"JR-O12", stop:true, track:1, lim:100, env:"skyline", structType:"viaduct" },
+    { name:"西九条", code:"JR-O14", stop:true, track:2, lim:100, env:"urban", psd:true, structType:"truss" },
+    { name:"弁天町", code:"JR-O15", stop:true, track:1, lim:100, env:"skyline", structType:"viaduct" },
+    { name:"大正", code:"JR-O16", stop:true, track:1, lim:100, env:"urban", structType:"truss" },
+    { name:"新今宮", code:"JR-O19", stop:true, track:2, lim:100, env:"urban", structType:"viaduct" },
+    { name:"天王寺", code:"JR-R20", stop:true, track:15, lim:120, env:"skyline", junctionRoute:"阪和線", structType:"viaduct" },
+    { name:"堺市", code:"JR-R28", stop:true, track:1, lim:120, env:"urban", structType:"truss" },
+    { name:"三国ヶ丘", code:"JR-R29", stop:true, track:1, lim:120, env:"urban", structType:"ground" },
+    { name:"鳳", code:"JR-R33", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"和泉府中", code:"JR-R37", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"東岸和田", code:"JR-R40", stop:true, track:1, lim:120, env:"suburb", structType:"viaduct" },
+    { name:"熊取", code:"JR-R44", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"日根野（4+4分割）", code:"JR-S45", stop:true, track:2, lim:120, env:"suburb", splitHineno:true, junctionRoute:"関西空港線", structType:"viaduct" },
+    { name:"りんくうタウン", code:"JR-S46", stop:true, track:1, lim:120, env:"coastal_bridge", psd:true, singleTrack:true, passingLoop:true, structType:"truss" },
+    { name:"関西空港", code:"JR-S47", stop:true, track:4, lim:120, env:"coastal_bridge", psd:true, singleTrack:true, structType:"truss" }
+  ], 1900, "JR-S");
+
+  const KISHUJI_RAPID_STS = buildStations([
+    { name:"大阪", code:"JR-O11", stop:true, track:1, lim:100, env:"skyline", structType:"viaduct" },
+    { name:"西九条", code:"JR-O14", stop:true, track:2, lim:100, env:"urban", structType:"truss" },
+    { name:"新今宮", code:"JR-O19", stop:true, track:2, lim:100, env:"urban", structType:"viaduct" },
+    { name:"天王寺", code:"JR-R20", stop:true, track:15, lim:120, env:"skyline", junctionRoute:"阪和線", structType:"viaduct" },
+    { name:"堺市", code:"JR-R28", stop:true, track:1, lim:120, env:"urban", structType:"truss" },
+    { name:"三国ヶ丘", code:"JR-R29", stop:true, track:1, lim:120, env:"urban", structType:"ground" },
+    { name:"鳳", code:"JR-R33", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"和泉府中", code:"JR-R37", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"東岸和田", code:"JR-R40", stop:true, track:1, lim:120, env:"suburb", structType:"viaduct" },
+    { name:"熊取", code:"JR-R44", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"日根野（4+4分割）", code:"JR-R45", stop:true, track:2, lim:120, env:"suburb", splitHineno:true, junctionRoute:"紀州路方面", structType:"ground" },
+    { name:"和泉砂川", code:"JR-R48", stop:true, track:1, lim:110, env:"mountain", structType:"tunnel", tunnelName:"和泉山脈第一トンネル" },
+    { name:"紀伊", code:"JR-R51", stop:true, track:1, lim:110, env:"suburb", structType:"truss" },
+    { name:"六十谷", code:"JR-R52", stop:true, track:1, lim:110, env:"suburb", structType:"truss" },
+    { name:"和歌山", code:"JR-R54", stop:true, track:2, lim:110, env:"urban", structType:"ground" }
+  ], 2100, "JR-R");
+
+  const HANWA_LOCAL_STS = buildStations([
+    "天王寺","美章園","南田辺","鶴ケ丘","長居","我孫子町","杉本町","浅香","堺市","三国ヶ丘","百舌鳥","上野芝","津久野","鳳","富木","北信太","信太山","和泉府中","久米田","下松","東岸和田","東貝塚","和泉橋本","東佐野","熊取","日根野","長滝","新家","和泉砂川","和泉鳥取","山中渓","紀伊","六十谷","紀伊中ノ島","和歌山"
+  ], 1300, "JR-R");
+
+  const YAMATOJI_STS = buildStations([
+    { name:"大阪", code:"JR-O11", stop:true, track:1, lim:100, env:"skyline", structType:"viaduct" },
+    { name:"西九条", code:"JR-O14", stop:true, track:2, lim:100, env:"urban", structType:"truss" },
+    { name:"新今宮", code:"JR-Q19", stop:true, track:2, lim:100, env:"urban", structType:"viaduct" },
+    { name:"天王寺", code:"JR-Q20", stop:true, track:16, lim:120, env:"skyline", junctionRoute:"大和路線", structType:"ground" },
+    { name:"久宝寺", code:"JR-Q24", stop:true, track:1, lim:120, env:"urban", structType:"truss" },
+    { name:"王寺", code:"JR-Q31", stop:true, track:2, lim:120, env:"suburb", structType:"tunnel", tunnelName:"亀ノ瀬トンネル 1,280m" },
+    { name:"法隆寺", code:"JR-Q32", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"大和小泉", code:"JR-Q33", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"郡山", code:"JR-Q34", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"奈良", code:"JR-Q36", stop:true, track:2, lim:110, env:"urban", singleTrack:true, passingLoop:true, structType:"viaduct" },
+    { name:"平城山", code:"JR-Q37", stop:true, track:1, lim:100, env:"mountain", singleTrack:true, structType:"ground" },
+    { name:"木津", code:"JR-Q38", stop:true, track:2, lim:100, env:"mountain", singleTrack:true, passingLoop:true, structType:"truss" },
+    { name:"加茂", code:"JR-Q39", stop:true, track:1, lim:100, env:"mountain", singleTrack:true, structType:"ground" }
+  ], 2100, "JR-Q");
+
+  const FUKUCHIYAMA_STS = buildStations([
+    { name:"大阪", code:"JR-G47", stop:true, track:4, lim:120, env:"skyline", structType:"viaduct" },
+    { name:"尼崎", code:"JR-G49", stop:true, track:6, lim:120, env:"urban", junctionRoute:"宝塚線", structType:"ground" },
+    { name:"伊丹", code:"JR-G52", stop:true, track:1, lim:120, env:"urban", structType:"viaduct" },
+    { name:"川西池田", code:"JR-G54", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"中山寺", code:"JR-G55", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"宝塚", code:"JR-G56", stop:true, track:1, lim:110, env:"mountain", structType:"tunnel", tunnelName:"第一武庫川トンネル" },
+    { name:"西宮名塩", code:"JR-G58", stop:true, track:1, lim:100, env:"tunnel", structType:"tunnel", tunnelName:"名塩トンネル 2,180m" },
+    { name:"三田", code:"JR-G61", stop:true, track:1, lim:110, env:"suburb", structType:"ground" },
+    { name:"新三田", code:"JR-G62", stop:true, track:1, lim:110, env:"suburb", structType:"ground" },
+    { name:"篠山口", code:"JR-G69", stop:true, track:1, lim:110, env:"mountain", singleTrack:true, passingLoop:true, structType:"tunnel", tunnelName:"鐘ヶ坂トンネル" },
+    { name:"柏原", code:"JR-G74", stop:true, track:1, lim:105, env:"mountain", singleTrack:true, passingLoop:true, structType:"ground" },
+    { name:"福知山", code:"JR-G82", stop:true, track:3, lim:105, env:"urban", singleTrack:true, structType:"viaduct" }
+  ], 2400, "JR-G");
+
+  const EXPO_STS = buildStations([
+    { name:"新大阪", code:"JR-A46", stop:true, track:2, lim:100, env:"skyline", structType:"truss" },
+    { name:"大阪（うめきた）", code:"JR-O11", stop:true, track:22, lim:100, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"うめきた地下線" },
+    { name:"西九条", code:"JR-P14", stop:false, track:2, lim:90, env:"urban", singleTrack:true, junctionRoute:"ゆめ咲線", structType:"truss" },
+    { name:"ユニバーサルシティ", code:"JR-P16", stop:true, track:1, lim:85, env:"skyline", singleTrack:true, structType:"ground" },
+    { name:"桜島", code:"JR-P17", stop:true, track:1, lim:85, env:"coastal", singleTrack:true, structType:"ground" }
+  ], 2000, "JR-P");
+
+  const M250_STS = buildStations([
+    { name:"神戸貨物ターミナル", code:"FR-01", stop:true, track:1, lim:130, env:"coastal", structType:"ground" },
+    { name:"大阪貨物ターミナル", code:"FR-02", stop:true, track:2, lim:130, env:"urban", structType:"truss" },
+    { name:"京都貨物", code:"FR-03", stop:true, track:3, lim:130, env:"urban", structType:"ground" }
+  ], 14000, "FR");
+
+  /* ---------------- KINTETSU RAILWAY (10 SYSTEMS) ---------------- */
+  const KT_HINOTORI_STS = buildStations([
+    { name:"大阪難波", code:"A01", stop:true, track:1, lim:100, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"難波線地下シールド" },
+    { name:"大阪上本町", code:"A03", stop:true, track:2, lim:100, env:"tunnel", structType:"viaduct" },
+    { name:"鶴橋", code:"A04", stop:true, track:1, lim:110, env:"skyline", structType:"viaduct" },
+    { name:"布施", code:"A06", stop:false, track:1, lim:120, env:"urban", junctionRoute:"大阪線", structType:"viaduct" },
+    { name:"五位堂", code:"D23", stop:false, track:1, lim:130, env:"suburb", grade:8, structType:"ground" },
+    { name:"大和八木（新ノ口短絡線）", code:"D39", stop:true, track:1, lim:130, env:"urban", junctionRoute:"短絡線", structType:"viaduct" },
+    { name:"名張", code:"D49", stop:false, track:1, lim:130, env:"mountain", grade:15, structType:"ground" },
+    { name:"青山町", code:"D53", stop:false, track:1, lim:120, env:"tunnel", grade:20, structType:"tunnel", tunnelName:"新青山トンネル 5,652m" },
+    { name:"伊勢中川（中川短絡線）", code:"D61", stop:false, track:1, lim:110, env:"suburb", grade:-15, junctionRoute:"名古屋線", structType:"truss" },
+    { name:"津", code:"E39", stop:true, track:2, lim:130, env:"urban", structType:"ground" },
+    { name:"白子", code:"E31", stop:false, track:1, lim:130, env:"coastal", structType:"ground" },
+    { name:"近鉄四日市", code:"E21", stop:false, track:1, lim:130, env:"urban", structType:"viaduct" },
+    { name:"桑名", code:"E13", stop:false, track:1, lim:130, env:"coastal", structType:"truss" },
+    { name:"近鉄名古屋", code:"E01", stop:true, track:4, lim:100, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"名古屋地下線" }
+  ], 3400, "E");
+
+  const KT_SHIMAKAZE_STS = buildStations([
+    { name:"大阪難波", code:"A01", stop:true, track:1, lim:100, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"難波線地下シールド" },
+    { name:"大阪上本町", code:"A03", stop:true, track:2, lim:100, env:"tunnel", structType:"viaduct" },
+    { name:"鶴橋", code:"A04", stop:true, track:1, lim:110, env:"skyline", structType:"viaduct" },
+    { name:"大和八木", code:"D39", stop:true, track:1, lim:130, env:"urban", junctionRoute:"大阪線", structType:"viaduct" },
+    { name:"名張", code:"D49", stop:false, track:1, lim:130, env:"mountain", grade:15, structType:"tunnel", tunnelName:"新青山トンネル 5,652m" },
+    { name:"伊勢中川", code:"M61", stop:false, track:1, lim:120, env:"suburb", grade:-10, junctionRoute:"山田線", structType:"truss" },
+    { name:"松阪", code:"M64", stop:false, track:1, lim:130, env:"suburb", structType:"ground" },
+    { name:"伊勢市", code:"M73", stop:true, track:1, lim:120, env:"urban", structType:"ground" },
+    { name:"宇治山田", code:"M74", stop:true, track:3, lim:120, env:"urban", structType:"viaduct" },
+    { name:"五十鈴川", code:"M75", stop:false, track:1, lim:110, env:"mountain", structType:"tunnel", tunnelName:"朝熊トンネル" },
+    { name:"鳥羽", code:"M78", stop:true, track:3, lim:100, env:"coastal", singleTrack:true, passingLoop:true, structType:"coastal_bridge" },
+    { name:"志摩磯部", code:"M88", stop:false, track:1, lim:95, env:"coastal", singleTrack:true, structType:"ground" },
+    { name:"鵜方", code:"M91", stop:true, track:1, lim:95, env:"coastal_bridge", singleTrack:true, passingLoop:true, structType:"truss" },
+    { name:"賢島", code:"M93", stop:true, track:1, lim:90, env:"coastal_bridge", singleTrack:true, structType:"ground" }
+  ], 3000, "M");
+
+  const KT_NARA_RAPID_STS = buildStations([
+    { name:"大阪難波", code:"A01", stop:true, track:1, lim:90, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"難波線地下シールド" },
+    { name:"近鉄日本橋", code:"A02", stop:true, track:1, lim:90, env:"tunnel", structType:"tunnel", tunnelName:"難波線地下シールド" },
+    { name:"大阪上本町", code:"A03", stop:true, track:1, lim:90, env:"tunnel", structType:"viaduct" },
+    { name:"鶴橋", code:"A04", stop:true, track:2, lim:105, env:"skyline", structType:"viaduct" },
+    { name:"布施", code:"A06", stop:false, track:2, lim:110, env:"urban", junctionRoute:"奈良線", structType:"viaduct" },
+    { name:"河内小阪", code:"A08", stop:false, track:2, lim:110, env:"urban", structType:"viaduct" },
+    { name:"東花園", code:"A12", stop:false, track:2, lim:110, env:"urban", grade:15, structType:"viaduct" },
+    { name:"額田（33.3‰急勾配）", code:"A15", stop:false, track:1, lim:95, env:"ikoma_slope", grade:33.3, structType:"ground" },
+    { name:"石切（新生駒トンネル）", code:"A16", stop:false, track:1, lim:95, env:"tunnel", grade:25, structType:"tunnel", tunnelName:"新生駒トンネル 3,494m" },
+    { name:"生駒", code:"A17", stop:true, track:2, lim:105, env:"mountain", grade:-12, structType:"ground" },
+    { name:"学園前", code:"A20", stop:true, track:1, lim:110, env:"suburb", grade:-8, structType:"ground" },
+    { name:"大和西大寺（平面交差）", code:"A26", stop:true, track:2, lim:95, env:"urban", junctionRoute:"奈良方面", structType:"ground" },
+    { name:"新大宮", code:"A27", stop:true, track:1, lim:105, env:"urban", structType:"tunnel", tunnelName:"奈良地下線" },
+    { name:"近鉄奈良", code:"A28", stop:true, track:2, lim:90, env:"tunnel", structType:"tunnel", tunnelName:"奈良地下線" }
+  ], 1900, "A");
+
+  const KT_NARA_LOCAL_STS = buildStations([
+    { name:"大阪難波", code:"A01", stop:true, track:2, lim:90, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"難波線地下シールド" },
+    { name:"近鉄日本橋", code:"A02", stop:true, track:1, lim:90, env:"tunnel", structType:"tunnel", tunnelName:"難波線地下シールド" },
+    { name:"大阪上本町", code:"A03", stop:true, track:1, lim:90, env:"tunnel", structType:"viaduct" },
+    { name:"鶴橋", code:"A04", stop:true, track:2, lim:100, env:"skyline", structType:"viaduct" },
+    { name:"今里", code:"A05", stop:true, track:2, lim:100, env:"urban", structType:"viaduct" },
+    { name:"布施", code:"A06", stop:true, track:3, lim:100, env:"urban", refuge:true, structType:"viaduct" },
+    { name:"河内永和", code:"A07", stop:true, track:1, lim:105, env:"urban", structType:"viaduct" },
+    { name:"河内小阪", code:"A08", stop:true, track:1, lim:105, env:"urban", structType:"viaduct" },
+    { name:"八戸ノ里", code:"A09", stop:true, track:3, lim:105, env:"urban", refuge:true, structType:"viaduct" },
+    { name:"若江岩田", code:"A10", stop:true, track:1, lim:105, env:"urban", structType:"viaduct" },
+    { name:"河内花園", code:"A11", stop:true, track:1, lim:105, env:"urban", structType:"viaduct" },
+    { name:"東花園", code:"A12", stop:true, track:3, lim:105, env:"urban", refuge:true, grade:12, structType:"viaduct" },
+    { name:"瓢箪山", code:"A13", stop:true, track:1, lim:100, env:"ikoma_slope", grade:25, structType:"ground" },
+    { name:"枚岡", code:"A14", stop:true, track:1, lim:95, env:"ikoma_slope", grade:33.3, structType:"ground" },
+    { name:"額田（33.3‰急勾配）", code:"A15", stop:true, track:1, lim:95, env:"ikoma_slope", grade:33.3, structType:"ground" },
+    { name:"石切", code:"A16", stop:true, track:1, lim:95, env:"tunnel", grade:20, structType:"tunnel", tunnelName:"新生駒トンネル 3,494m" },
+    { name:"生駒", code:"A17", stop:true, track:2, lim:105, env:"mountain", grade:-12, structType:"ground" },
+    { name:"東生駒", code:"A18", stop:true, track:1, lim:105, env:"suburb", grade:-10, structType:"ground" },
+    { name:"富雄", code:"A19", stop:true, track:1, lim:105, env:"suburb", structType:"ground" },
+    { name:"学園前", code:"A20", stop:true, track:1, lim:105, env:"suburb", structType:"ground" },
+    { name:"菖蒲池", code:"A21", stop:true, track:1, lim:105, env:"suburb", structType:"ground" },
+    { name:"大和西大寺（平面交差）", code:"A26", stop:true, track:2, lim:95, env:"urban", junctionRoute:"奈良方面", structType:"ground" },
+    { name:"新大宮", code:"A27", stop:true, track:1, lim:100, env:"urban", structType:"tunnel", tunnelName:"奈良地下線" },
+    { name:"近鉄奈良", code:"A28", stop:true, track:3, lim:90, env:"tunnel", structType:"tunnel", tunnelName:"奈良地下線" }
+  ], 1300, "A");
+
+  const KT_OSAKA_EXP_STS = buildStations([
+    { name:"大阪上本町（地上ホーム）", code:"D03", stop:true, track:6, lim:100, env:"skyline", structType:"viaduct" },
+    { name:"鶴橋", code:"D04", stop:true, track:1, lim:110, env:"skyline", structType:"viaduct" },
+    { name:"布施", code:"D06", stop:true, track:1, lim:115, env:"urban", junctionRoute:"大阪線", structType:"viaduct" },
+    { name:"河内国分", code:"D18", stop:true, track:1, lim:115, env:"suburb", grade:10, structType:"truss" },
+    { name:"五位堂", code:"D23", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"大和高田", code:"D25", stop:true, track:1, lim:120, env:"urban", structType:"ground" },
+    { name:"大和八木", code:"D39", stop:true, track:1, lim:120, env:"urban", structType:"viaduct" },
+    { name:"桜井", code:"D42", stop:true, track:1, lim:115, env:"suburb", grade:12, structType:"viaduct" },
+    { name:"榛原", code:"D45", stop:true, track:1, lim:110, env:"mountain", grade:18, structType:"ground" },
+    { name:"名張", code:"D49", stop:true, track:1, lim:120, env:"mountain", structType:"ground" },
+    { name:"伊賀神戸", code:"D52", stop:true, track:1, lim:115, env:"mountain", grade:15, structType:"ground" },
+    { name:"青山町", code:"D53", stop:true, track:1, lim:110, env:"mountain", grade:22, structType:"tunnel", tunnelName:"新青山トンネル 5,652m" },
+    { name:"西青山（新青山トンネル）", code:"D55", stop:true, track:1, lim:110, env:"tunnel", grade:20, structType:"tunnel", tunnelName:"新青山トンネル 5,652m" },
+    { name:"東青山", code:"D56", stop:true, track:1, lim:110, env:"mountain", grade:-18, structType:"viaduct" },
+    { name:"榊原温泉口", code:"D57", stop:true, track:1, lim:115, env:"mountain", grade:-12, structType:"ground" },
+    { name:"伊勢中川", code:"D61", stop:true, track:4, lim:110, env:"suburb", structType:"ground" }
+  ], 2200, "D");
+
+  const KT_KYOTO_KASHIHARA_STS = buildStations([
+    { name:"京都", code:"B01", stop:true, track:1, lim:95, env:"skyline", structType:"viaduct" },
+    { name:"東寺", code:"B02", stop:true, track:1, lim:95, env:"urban", structType:"viaduct" },
+    { name:"竹田", code:"B05", stop:true, track:2, lim:105, env:"urban", structType:"ground" },
+    { name:"近鉄丹波橋", code:"B07", stop:true, track:1, lim:105, env:"urban", structType:"truss" },
+    { name:"大久保", code:"B12", stop:true, track:1, lim:105, env:"suburb", structType:"viaduct" },
+    { name:"新田辺", code:"B16", stop:true, track:1, lim:105, env:"suburb", structType:"ground" },
+    { name:"高の原", code:"B24", stop:true, track:1, lim:105, env:"suburb", structType:"ground" },
+    { name:"大和西大寺（朱雀門横）", code:"B26", stop:true, track:4, lim:95, env:"urban", suzakuGate:true, junctionRoute:"橿原線", structType:"ground" },
+    { name:"近鉄郡山", code:"B30", stop:true, track:1, lim:105, env:"suburb", structType:"ground" },
+    { name:"平端", code:"B32", stop:true, track:3, lim:105, env:"suburb", junctionRoute:"橿原直通", structType:"ground" },
+    { name:"大和八木", code:"B39", stop:true, track:5, lim:105, env:"urban", structType:"ground" },
+    { name:"橿原神宮前", code:"B42", stop:true, track:2, lim:95, env:"urban", structType:"ground" }
+  ], 2100, "B");
+
+  const KT_KEIHANNA_STS = buildStations([
+    { name:"コスモスクエア", code:"C10", stop:true, track:1, lim:80, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"大阪港咲洲海底トンネル" },
+    { name:"大阪港", code:"C11", stop:true, track:1, lim:80, env:"coastal_bridge", psd:true, structType:"viaduct" },
+    { name:"弁天町", code:"C13", stop:true, track:1, lim:80, env:"skyline", psd:true, structType:"viaduct" },
+    { name:"本町", code:"C16", stop:true, track:1, lim:80, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"中央線地下シールド" },
+    { name:"森ノ宮", code:"C19", stop:true, track:1, lim:80, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"中央線地下シールド" },
+    { name:"長田", code:"C23", stop:true, track:1, lim:95, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"けいはんな地下シールド" },
+    { name:"荒本", code:"C24", stop:true, track:1, lim:95, env:"urban", structType:"viaduct" },
+    { name:"新石切", code:"C26", stop:true, track:1, lim:95, env:"mountain", grade:18, structType:"tunnel", tunnelName:"生駒トンネル 4,737m" },
+    { name:"生駒", code:"C27", stop:true, track:5, lim:95, env:"mountain", structType:"ground" },
+    { name:"白庭台", code:"C28", stop:true, track:1, lim:95, env:"suburb", structType:"tunnel", tunnelName:"白庭トンネル" },
+    { name:"学研奈良登美ヶ丘", code:"C30", stop:true, track:1, lim:90, env:"suburb", structType:"viaduct" }
+  ], 1900, "C");
+
+  const KT_MINAMIOSAKA_YOSHINO_STS = buildStations([
+    { name:"大阪阿部野橋", code:"F01", stop:true, track:3, lim:95, env:"skyline", structType:"viaduct" },
+    { name:"河内松原", code:"F10", stop:true, track:1, lim:105, env:"urban", structType:"truss" },
+    { name:"古市", code:"F16", stop:true, track:1, lim:105, env:"suburb", junctionRoute:"南大阪線", structType:"ground" },
+    { name:"尺土", code:"F23", stop:true, track:1, lim:105, env:"suburb", junctionRoute:"橿原方面", structType:"ground" },
+    { name:"橿原神宮前（狭軌連絡）", code:"F42", stop:true, track:6, lim:90, env:"urban", singleTrack:true, passingLoop:true, junctionRoute:"吉野線単線", structType:"ground" },
+    { name:"飛鳥", code:"F44", stop:true, track:1, lim:85, env:"mountain", singleTrack:true, passingLoop:true, grade:12, structType:"ground" },
+    { name:"壺阪山", code:"F45", stop:true, track:1, lim:85, env:"mountain", singleTrack:true, passingLoop:true, grade:15, structType:"tunnel", tunnelName:"壺阪トンネル" },
+    { name:"吉野口", code:"F48", stop:true, track:1, lim:85, env:"mountain", singleTrack:true, passingLoop:true, structType:"ground" },
+    { name:"下市口", code:"F52", stop:true, track:1, lim:85, env:"mountain", singleTrack:true, passingLoop:true, structType:"truss" },
+    { name:"大和上市", code:"F55", stop:true, track:1, lim:80, env:"mountain", singleTrack:true, passingLoop:true, structType:"ground" },
+    { name:"吉野（千本桜）", code:"F57", stop:true, track:1, lim:75, env:"mountain", singleTrack:true, structType:"ground" }
+  ], 1900, "F");
+
+  const KT_NAGOYA_YAMADA_STS = buildStations([
+    { name:"近鉄名古屋", code:"E01", stop:true, track:3, lim:100, env:"tunnel", psd:true, structType:"tunnel", tunnelName:"名古屋地下線" },
+    { name:"桑名", code:"E13", stop:true, track:1, lim:120, env:"coastal", structType:"truss" },
+    { name:"近鉄四日市", code:"E21", stop:true, track:1, lim:120, env:"urban", structType:"viaduct" },
+    { name:"白子", code:"E31", stop:true, track:1, lim:120, env:"coastal", structType:"ground" },
+    { name:"津", code:"E39", stop:true, track:2, lim:120, env:"urban", structType:"ground" },
+    { name:"伊勢中川", code:"E61", stop:true, track:2, lim:120, env:"suburb", junctionRoute:"山田線直通", structType:"truss" },
+    { name:"松阪", code:"M64", stop:true, track:1, lim:120, env:"suburb", structType:"ground" },
+    { name:"伊勢市", code:"M73", stop:true, track:1, lim:115, env:"urban", structType:"ground" },
+    { name:"宇治山田", code:"M74", stop:true, track:3, lim:110, env:"urban", structType:"viaduct" }
+  ], 2300, "E");
+
+  const KT_BRANCHES_STS = buildStations([
+    { name:"王寺（生駒線）", code:"G28", stop:true, track:1, lim:80, env:"suburb", singleTrack:true, passingLoop:true, structType:"ground" },
+    { name:"信貴山下", code:"G27", stop:true, track:1, lim:80, env:"mountain", singleTrack:true, structType:"ground" },
+    { name:"竜田川", code:"G25", stop:true, track:1, lim:80, env:"mountain", singleTrack:true, structType:"ground" },
+    { name:"平群", code:"G24", stop:true, track:1, lim:80, env:"mountain", singleTrack:true, passingLoop:true, structType:"ground" },
+    { name:"東山", code:"G22", stop:true, track:1, lim:80, env:"mountain", singleTrack:true, passingLoop:true, structType:"ground" },
+    { name:"南生駒", code:"G20", stop:true, track:1, lim:80, env:"suburb", singleTrack:true, passingLoop:true, structType:"ground" },
+    { name:"生駒（生駒線ホーム）", code:"G17", stop:true, track:5, lim:75, env:"mountain", singleTrack:true, structType:"ground" }
+  ], 1500, "G");
+
+  /* ---------------- OSAKA METRO (ALL 9 LINES) ---------------- */
+  function buildMetroLine(names, prefix, elevated = [], bridges = []) {
+    return names.map((name, idx) => ({
+      name, code: `${prefix}${String(idx + 11).padStart(2, "0")}`,
+      dist: idx === 0 ? 0 : 1050, stop: true, track: (idx % 2 === 0 ? 1 : 2),
+      lim: 75, env: bridges.includes(idx) ? "coastal_bridge" : (elevated.includes(idx) ? "skyline" : "tunnel"),
+      psd: true, singleTrack: false, refuge: false, splitHineno: false,
+      suzakuGate: false, passingLoop: false, grade: 0, junctionRoute: "",
+      structType: bridges.includes(idx) ? "truss" : (elevated.includes(idx) ? "viaduct" : "shield"),
+      tunnelName: elevated.includes(idx) ? "" : `Osaka Metro ${prefix}線 複線シールド`
+    }));
+  }
+
+  const M_MIDOSUJI = buildMetroLine(["江坂","東三国","新大阪","西中島南方","中津","梅田","淀屋橋","本町","心斎橋","なんば","大国町","動物園前","天王寺","昭和町","西田辺","長居","あびこ","北花田","新金岡","なかもず"], "M", [0,1,2,3]);
+  const M_TANIMACHI = buildMetroLine(["大日","守口","太子橋今市","千林大宮","関目高殿","野江内代","都島","天神橋筋六丁目","中崎町","東梅田","南森町","天満橋","谷町四丁目","谷町六丁目","谷町九丁目","四天王寺前夕陽ヶ丘","天王寺","阿倍野","文の里","田辺","駒川中野","平野","喜連瓜破","出戸","長原","八尾南"], "T");
+  const M_YOTSUBASHI = buildMetroLine(["西梅田","肥後橋","本町","四ツ橋","なんば","大国町","花園町","岸里","玉出","北加賀屋","住之江公園"], "Y");
+  const M_CHUO = buildMetroLine(["夢洲","コスモスクエア","大阪港","朝潮橋","弁天町","九条","阿波座","本町","堺筋本町","谷町四丁目","森ノ宮","緑橋","深江橋","高井田","長田"], "C", [2,3,4,5], [1]);
+  const M_SENNICHIMAE = buildMetroLine(["野田阪神","玉川","阿波座","西長堀","桜川","なんば","日本橋","谷町九丁目","鶴橋","今里","新深江","小路","北巽","南巽"], "S");
+  const M_SAKAISUJI = buildMetroLine(["天神橋筋六丁目","扇町","南森町","北浜","堺筋本町","長堀橋","日本橋","恵美須町","動物園前","天下茶屋"], "K");
+  const M_NAGAHORI = buildMetroLine(["大正","ドーム前千代崎","西長堀","西大橋","心斎橋","長堀橋","松屋町","谷町六丁目","玉造","森ノ宮","大阪ビジネスパーク","京橋","蒲生四丁目","今福鶴見","横堤","鶴見緑地","門真南"], "N");
+  const M_IMAZATOSUJI = buildMetroLine(["井高野","瑞光四丁目","だいどう豊里","太子橋今市","清水","新森古市","関目成育","蒲生四丁目","鴫野","緑橋","今里"], "I");
+  const M_NEWTRAM = buildMetroLine(["コスモスクエア","トレードセンター前","中ふ頭","ポートタウン西","ポートタウン東","フェリーターミナル","南港東","南港口","平林","住之江公園"], "P", [1,2,3,4,5,6,7,8,9], [0]);
+
+  const ROUTES = {
+    /* ===== JR WEST (13 SERVICES) ===== */
+    "225_shinkaisoku": {
+      cat:"jr", name:"新快速（姫路〜米原 67駅）", shortService:"新快速", badge:"A 12両・130km/h", color:"#0284c7",
+      desc:"姫路〜米原 67駅（24停車・43通過）225系100番台/223系 12両",
+      maxSpd:130, acc:2.9, brk:4.4, cars:12, stopMark:"12", tractionType:"jr_vvvf", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_225",
+      down:{ label:"上り（大阪・京都・米原方面）", destJa:"京都・米原", destEn:"Kyoto and Maibara", sts:SHINKAISOKU_STS },
+      up:{ label:"下り（三ノ宮・明石・姫路方面）", destJa:"三ノ宮・姫路", destEn:"Sannomiya and Himeji", sts:mirrorStations(SHINKAISOKU_STS) }
+    },
+    "225_kosei": {
+      cat:"jr", name:"新快速 [湖西線経由]（姫路〜近江舞子）", shortService:"新快速(湖西)", badge:"B 12両・130km/h", color:"#0369a1",
+      desc:"京都から湖西線へ直通！全線高架＆長等山トンネルを130km/h快走",
+      maxSpd:130, acc:2.9, brk:4.4, cars:12, stopMark:"12", tractionType:"jr_vvvf", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_225",
+      down:{ label:"上り（京都・近江舞子方面）", destJa:"近江舞子", destEn:"Omi-Maiko", sts:KOSEI_STS },
+      up:{ label:"下り（京都・大阪・姫路方面）", destJa:"姫路", destEn:"Himeji", sts:mirrorStations(KOSEI_STS) }
+    },
+    "ltd_express": {
+      cat:"jr", name:"特急サンダーバード・はるか（683系/281系）", shortService:"特急", badge:"特急 9両・130km/h", color:"#4f46e5",
+      desc:"大阪〜京都〜米原 優等運転・専用チャイム＆Mホーン",
+      maxSpd:130, acc:3.0, brk:4.5, cars:9, stopMark:"9", tractionType:"jr_exp_vvvf", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_683",
+      down:{ label:"上り（大阪・新大阪・京都・米原方面）", destJa:"京都・米原", destEn:"Kyoto and Maibara", sts:LTD_EXP_STS },
+      up:{ label:"下り（三ノ宮・明石・姫路方面）", destJa:"姫路", destEn:"Himeji", sts:mirrorStations(LTD_EXP_STS) }
+    },
+    "jr_local_67": {
+      cat:"jr", name:"普通・各駅停車（全67駅・通過待ち体験）", shortService:"普通(各停)", badge:"A 7両・通過待ち", color:"#2563eb",
+      desc:"全67駅停車！退避駅で新快速・特急の130km/h通過待ちが発生",
+      maxSpd:120, acc:3.1, brk:4.4, cars:7, stopMark:"7", tractionType:"jr_commuter", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_321",
+      down:{ label:"上り（大阪・高槻・京都・米原方面）", destJa:"京都・米原", destEn:"Kyoto and Maibara", sts:LOCAL_67_STS },
+      up:{ label:"下り（三ノ宮・明石・姫路方面）", destJa:"西明石・姫路", destEn:"Nishi-Akashi and Himeji", sts:mirrorStations(LOCAL_67_STS) }
+    },
+    "osaka_loop": {
+      cat:"jr", name:"大阪環状線（323系・全19駅1周）", shortService:"大阪環状線", badge:"O 8両・1周", color:"#ea580c",
+      desc:"大阪〜京橋〜鶴橋〜天王寺〜弁天町〜西九条〜福島〜大阪 全19駅1周",
+      maxSpd:95, acc:3.1, brk:4.4, cars:8, stopMark:"8", tractionType:"jr_323", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_323",
+      down:{ label:"外回り（京橋・鶴橋・天王寺方面）", destJa:"大阪環状線 外回り", destEn:"Osaka Loop Line Outer Loop", sts:LOOP_STS },
+      up:{ label:"内回り（西九条・弁天町・天王寺方面）", destJa:"大阪環状線 内回り", destEn:"Osaka Loop Line Inner Loop", sts:mirrorStations(LOOP_STS) }
+    },
+    "jr_yumesaki": {
+      cat:"jr", name:"JRゆめ咲線（西九条中線〜桜島・単線区間あり）", shortService:"ゆめ咲線", badge:"P 8両・単線有", color:"#1d4ed8",
+      desc:"西九条中線2/3番(両側PSD)〜ユニバーサルシティ〜桜島（単線区間対向抑止）",
+      maxSpd:85, acc:3.0, brk:4.3, cars:8, stopMark:"8", tractionType:"jr_323", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_323",
+      down:{ label:"下り（ユニバーサルシティ・桜島方面）", destJa:"ユニバーサルシティ・桜島", destEn:"Universal City and Sakurajima", sts:YUMESAKI_STS },
+      up:{ label:"上り（西九条・大阪方面）", destJa:"西九条・大阪", destEn:"Nishikujo and Osaka", sts:mirrorStations(YUMESAKI_STS) }
+    },
+    "hanwa_kanku": {
+      cat:"jr", name:"阪和線 関空快速（日根野4+4分割・連絡橋）", shortService:"関空快速", badge:"S 8→4両・空港", color:"#0284c7",
+      desc:"大阪〜天王寺〜日根野(4+4分割/併合)〜関西空港（海上トラス連絡橋）",
+      maxSpd:120, acc:2.9, brk:4.3, cars:8, stopMark:"8", tractionType:"jr_vvvf", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_225_5000",
+      down:{ label:"下り（天王寺・日根野・関西空港方面）", destJa:"関西空港", destEn:"Kansai Airport", sts:KANKU_RAPID_STS },
+      up:{ label:"上り（日根野・天王寺・大阪方面）", destJa:"大阪・京橋", destEn:"Osaka and Kyobashi", sts:mirrorStations(KANKU_RAPID_STS) }
+    },
+    "hanwa_kishuji": {
+      cat:"jr", name:"阪和線 紀州路快速（日根野4+4分割・和歌山）", shortService:"紀州路快速", badge:"R 8→4両・和歌山", color:"#0369a1",
+      desc:"大阪〜天王寺〜日根野(4+4分割/併合)〜和泉砂川〜和歌山",
+      maxSpd:120, acc:2.9, brk:4.3, cars:8, stopMark:"8", tractionType:"jr_vvvf", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_225_5000",
+      down:{ label:"下り（天王寺・日根野・和歌山方面）", destJa:"和歌山", destEn:"Wakayama", sts:KISHUJI_RAPID_STS },
+      up:{ label:"上り（日根野・天王寺・大阪方面）", destJa:"大阪・京橋", destEn:"Osaka and Kyobashi", sts:mirrorStations(KISHUJI_RAPID_STS) }
+    },
+    "hanwa_local": {
+      cat:"jr", name:"阪和線 普通（天王寺〜鳳〜日根野〜和歌山）", shortService:"阪和線普通", badge:"R 6両・各停", color:"#1e40af",
+      desc:"天王寺〜堺市〜三国ヶ丘〜鳳〜和泉府中〜日根野〜和歌山 全駅停車",
+      maxSpd:110, acc:3.0, brk:4.3, cars:6, stopMark:"6", tractionType:"jr_commuter", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_225_5000",
+      down:{ label:"下り（鳳・日根野・和歌山方面）", destJa:"日根野・和歌山", destEn:"Hineno and Wakayama", sts:HANWA_LOCAL_STS },
+      up:{ label:"上り（鳳・堺市・天王寺方面）", destJa:"天王寺", destEn:"Tennoji", sts:mirrorStations(HANWA_LOCAL_STS) }
+    },
+    "yamatoji_rapid": {
+      cat:"jr", name:"大和路快速（221系・大阪〜奈良〜加茂 単線有）", shortService:"大和路快速", badge:"Q 8両・221系", color:"#15803d",
+      desc:"大阪〜天王寺〜久宝寺〜王寺〜奈良〜加茂（奈良〜加茂 単線区間あり）",
+      maxSpd:120, acc:2.8, brk:4.3, cars:8, stopMark:"8", tractionType:"jr_221", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_221",
+      down:{ label:"下り（天王寺・王寺・奈良・加茂方面）", destJa:"奈良・加茂", destEn:"Nara and Kamo", sts:YAMATOJI_STS },
+      up:{ label:"上り（王寺・天王寺・大阪方面）", destJa:"大阪", destEn:"Osaka", sts:mirrorStations(YAMATOJI_STS) }
+    },
+    "fukuchiyama_rapid": {
+      cat:"jr", name:"丹波路快速・福知山線（大阪〜篠山口〜福知山）", shortService:"丹波路快速", badge:"G 6両・単線有", color:"#ca8a04",
+      desc:"大阪〜尼崎〜宝塚〜篠山口〜福知山（名塩トンネル＆篠山口〜福知山単線）",
+      maxSpd:120, acc:2.9, brk:4.3, cars:6, stopMark:"6", tractionType:"jr_vvvf", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_225_6000",
+      down:{ label:"下り（宝塚・篠山口・福知山方面）", destJa:"篠山口・福知山", destEn:"Sasayamaguchi and Fukuchiyama", sts:FUKUCHIYAMA_STS },
+      up:{ label:"上り（宝塚・尼崎・大阪方面）", destJa:"大阪", destEn:"Osaka", sts:mirrorStations(FUKUCHIYAMA_STS) }
+    },
+    "expo_liner": {
+      cat:"jr", name:"エキスポライナー（新大阪〜大阪〜桜島）", shortService:"ｴｷｽﾎﾟﾗｲﾅｰ", badge:"323系 8両", color:"#0d9488",
+      desc:"新大阪〜大阪(うめきた)〜ユニバーサルシティ〜桜島 直通快速",
+      maxSpd:100, acc:3.1, brk:4.4, cars:8, stopMark:"8", tractionType:"jr_323", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_323",
+      down:{ label:"下り（大阪うめきた・桜島方面）", destJa:"ユニバーサルシティ・桜島", destEn:"Universal City and Sakurajima", sts:EXPO_STS },
+      up:{ label:"上り（大阪うめきた・新大阪方面）", destJa:"新大阪", destEn:"Shin-Osaka", sts:mirrorStations(EXPO_STS) }
+    },
+    "m250_src": {
+      cat:"jr", name:"M250系スーパーレールカーゴ（16両・130km/h）", shortService:"SRC貨物", badge:"M250 16両", color:"#1e3a8a",
+      desc:"神戸タ〜大阪タ〜京都タ 最高130km/h高速コンテナ貨物電車",
+      maxSpd:130, acc:2.6, brk:4.1, cars:16, stopMark:"16", tractionType:"jr_vvvf", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"jr_m250",
+      down:{ label:"上り（大阪タ・京都タ・東京方面）", destJa:"東京貨物ターミナル", destEn:"Tokyo Freight Terminal", sts:M250_STS },
+      up:{ label:"下り（大阪タ・神戸タ方面）", destJa:"神戸貨物ターミナル", destEn:"Kobe Freight Terminal", sts:mirrorStations(M250_STS) }
+    },
+
+    /* ===== KINTETSU (10 SYSTEMS) ===== */
+    "kintetsu_hinotori": {
+      cat:"kintetsu", name:"名阪特急「ひのとり」80000系（大阪難波〜近鉄名古屋）", shortService:"特急ひのとり", badge:"ひのとり 8両・130", color:"#be123c",
+      desc:"メタリックレッド流線型・8両・最高130km/h・新青山トンネル",
+      maxSpd:130, acc:3.0, brk:4.5, cars:8, stopMark:"8", tractionType:"kintetsu_sic", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"kt_hinotori",
+      down:{ label:"名古屋行（鶴橋・大和八木・津・近鉄名古屋）", destJa:"津・近鉄名古屋", destEn:"Tsu and Kintetsu-Nagoya", sts:KT_HINOTORI_STS },
+      up:{ label:"難波行（津・大和八木・鶴橋・大阪難波）", destJa:"鶴橋・大阪難波", destEn:"Tsuruhashi and Osaka-Namba", sts:mirrorStations(KT_HINOTORI_STS) }
+    },
+    "kintetsu_shimakaze": {
+      cat:"kintetsu", name:"観光特急「しまかぜ」50000系（大阪難波〜賢島）", shortService:"特急しまかぜ", badge:"しまかぜ 6両・単線有", color:"#0284c7",
+      desc:"プレミアムブルー＆ホワイト・伊勢志摩の海＆志摩線単線区間",
+      maxSpd:130, acc:2.9, brk:4.4, cars:6, stopMark:"6", tractionType:"kintetsu_sic", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"kt_shimakaze",
+      down:{ label:"賢島行（伊勢市・宇治山田・鳥羽・鵜方・賢島）", destJa:"鳥羽・賢島", destEn:"Toba and Kashikojima", sts:KT_SHIMAKAZE_STS },
+      up:{ label:"難波行（鳥羽・宇治山田・大和八木・大阪難波）", destJa:"鶴橋・大阪難波", destEn:"Tsuruhashi and Osaka-Namba", sts:mirrorStations(KT_SHIMAKAZE_STS) }
+    },
+    "kintetsu_nara_rapid": {
+      cat:"kintetsu", name:"奈良線 快速急行 [新型8A系/9820系]（難波〜奈良）", shortService:"奈良線 快急", badge:"A 8A系 8両", color:"#e11d48",
+      desc:"新型8A系赤白ツートン・33.3‰急勾配＆新生駒トンネル",
+      maxSpd:110, acc:3.2, brk:4.5, cars:8, stopMark:"8", tractionType:"kintetsu_sic", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"kt_8a",
+      down:{ label:"奈良行（鶴橋・生駒・学園前・大和西大寺・近鉄奈良）", destJa:"大和西大寺・近鉄奈良", destEn:"Yamato-Saidaiji and Kintetsu-Nara", sts:KT_NARA_RAPID_STS },
+      up:{ label:"難波行（大和西大寺・生駒・鶴橋・大阪難波）", destJa:"鶴橋・大阪難波", destEn:"Tsuruhashi and Osaka-Namba", sts:mirrorStations(KT_NARA_RAPID_STS) }
+    },
+    "kintetsu_nara_local": {
+      cat:"kintetsu", name:"奈良線 普通・区間準急 [丸屋根車・空気ドア音]（全24駅）", shortService:"奈良線 普通", badge:"A 6両・空気ドア", color:"#9f1239",
+      desc:"全24駅停車！伝統の空気式ドア音「プシューッ・バタン！」＆通過待ち",
+      maxSpd:105, acc:3.1, brk:4.4, cars:6, stopMark:"6", tractionType:"kintetsu_chopper", doorType:"pneumatic", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"kt_maroon",
+      down:{ label:"奈良行（布施・東花園・石切・生駒・近鉄奈良）", destJa:"大和西大寺・近鉄奈良", destEn:"Yamato-Saidaiji and Kintetsu-Nara", sts:KT_NARA_LOCAL_STS },
+      up:{ label:"難波行（生駒・石切・布施・鶴橋・大阪難波）", destJa:"大阪難波・尼崎", destEn:"Osaka-Namba and Amagasaki", sts:mirrorStations(KT_NARA_LOCAL_STS) }
+    },
+    "kintetsu_osaka_exp": {
+      cat:"kintetsu", name:"大阪線 急行（大阪上本町〜大和八木〜名張〜伊勢中川）", shortService:"大阪線 急行", badge:"D 6両・青山越え", color:"#1d4ed8",
+      desc:"青山峠越え＆新青山トンネル（5,652m）走行・5200系/2610系空気ドア",
+      maxSpd:115, acc:3.0, brk:4.4, cars:6, stopMark:"6", tractionType:"kintetsu_chopper", doorType:"pneumatic", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"kt_maroon",
+      down:{ label:"伊勢中川行（大和八木・名張・青山町・伊勢中川）", destJa:"名張・伊勢中川", destEn:"Nabari and Ise-Nakagawa", sts:KT_OSAKA_EXP_STS },
+      up:{ label:"上本町行（名張・大和八木・布施・大阪上本町）", destJa:"鶴橋・大阪上本町", destEn:"Tsuruhashi and Osaka-Uehommachi", sts:mirrorStations(KT_OSAKA_EXP_STS) }
+    },
+    "kintetsu_kyoto_kashihara": {
+      cat:"kintetsu", name:"京都線・橿原線 急行（京都〜大和西大寺〜橿原神宮前）", shortService:"京都・橿原急行", badge:"B 6両・平城宮跡", color:"#b45309",
+      desc:"平城宮跡・朱雀門の真横を通過！新型8A系＆シリーズ21",
+      maxSpd:105, acc:3.1, brk:4.4, cars:6, stopMark:"6", tractionType:"kintetsu_sic", doorType:"electric", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"kt_8a",
+      down:{ label:"橿原神宮前行（丹波橋・大和西大寺・大和八木・橿原神宮前）", destJa:"大和西大寺・橿原神宮前", destEn:"Yamato-Saidaiji and Kashiharajingu-mae", sts:KT_KYOTO_KASHIHARA_STS },
+      up:{ label:"京都行（大和八木・大和西大寺・丹波橋・京都）", destJa:"大和西大寺・京都", destEn:"Yamato-Saidaiji and Kyoto", sts:mirrorStations(KT_KYOTO_KASHIHARA_STS) }
+    },
+    "kintetsu_keihanna": {
+      cat:"kintetsu", name:"けいはんな線 7020系（コスモスクエア〜長田〜学研奈良登美ヶ丘）", shortService:"けいはんな線", badge:"C 6両・第三軌条", color:"#65a30d",
+      desc:"第三軌条集電・95km/h高速生駒トンネル走行・中央線直通",
+      maxSpd:95, acc:3.2, brk:4.5, cars:6, stopMark:"6", tractionType:"kintetsu_sic", doorType:"electric", powerSystem:"third_rail", jointPitch:20, isMetro:false, trainModel:"kt_7020",
+      down:{ label:"登美ヶ丘行（長田・新石切・生駒・学研奈良登美ヶ丘）", destJa:"生駒・学研奈良登美ヶ丘", destEn:"Ikoma and Gakken-Nara-Tomigaoka", sts:KT_KEIHANNA_STS },
+      up:{ label:"コスモ行（生駒・長田・本町・コスモスクエア）", destJa:"長田・コスモスクエア", destEn:"Nagata and Cosmosquare", sts:mirrorStations(KT_KEIHANNA_STS) }
+    },
+    "kintetsu_minamiosaka_yoshino": {
+      cat:"kintetsu", name:"南大阪線・吉野線 急行/青の交響曲（阿部野橋〜吉野 単線）", shortService:"南大阪・吉野線", badge:"F 4両・単線交換", color:"#15803d",
+      desc:"橿原神宮前〜吉野間は単線区間！行き違い交換駅でのみ対向車とすれ違い",
+      maxSpd:105, acc:3.0, brk:4.4, cars:4, stopMark:"4", tractionType:"kintetsu_chopper", doorType:"pneumatic", powerSystem:"overhead", jointPitch:20, isMetro:false, trainModel:"kt_symphony",
+      down:{ label:"吉野行（古市・尺土・橿原神宮前・下市口・吉野）", destJa:"橿原神宮前・吉野", destEn:"Kashiharajingu-mae and Yoshino", sts:KT_MINAMIOSAKA_YOSHINO_STS },
+      up:{ label:"阿部野橋行（下市口・橿原神宮前・古市・大阪阿部野橋）", destJa:"古市・大阪阿部野橋", destEn:"Furuichi and Osaka-Abenobashi", sts:mirrorStations(KT_MINAMIOSAKA_YOSHINO_STS) }
+    },
+    "kintetsu_nagoya_yamada": {
+      cat:"kintetsu", name:"名古屋線・山田線 急行（近鉄名古屋〜津〜宇治山田）", shortService:"名古屋・山田急行", badge:"E 6両・伊勢湾", color:"#1e3a8a",
+      desc:"桑名・四日市・津・伊勢中川・松阪・伊勢市・宇治山田 伊勢湾沿線",
+      maxSpd:115, acc:3.1, brk:4.4, cars:6, stopMark:"6", tractionType:"kintetsu_chopper", doorType:"pneumatic", powerSystem:"overhead", jointPitch:25, isMetro:false, trainModel:"kt_maroon",
+      down:{ label:"宇治山田行（桑名・四日市・津・松阪・宇治山田）", destJa:"松阪・宇治山田", destEn:"Matsusaka and Ujiyamada", sts:KT_NAGOYA_YAMADA_STS },
+      up:{ label:"名古屋行（伊勢中川・津・四日市・桑名・近鉄名古屋）", destJa:"四日市・近鉄名古屋", destEn:"Yokkaichi and Kintetsu-Nagoya", sts:mirrorStations(KT_NAGOYA_YAMADA_STS) }
+    },
+    "kintetsu_branches": {
+      cat:"kintetsu", name:"近鉄ローカル支線 ワンマン（生駒線・王寺〜生駒 単線）", shortService:"生駒線ワンマン", badge:"G 4両・単線", color:"#0d9488",
+      desc:"王寺〜平群〜南生駒〜生駒 全線単線！駅交換線での対向列車待ち合わせ",
+      maxSpd:80, acc:3.0, brk:4.3, cars:4, stopMark:"4", tractionType:"kintetsu_chopper", doorType:"pneumatic", powerSystem:"overhead", jointPitch:20, isMetro:false, trainModel:"kt_maroon",
+      down:{ label:"生駒行（信貴山下・平群・南生駒・生駒）", destJa:"生駒", destEn:"Ikoma", sts:KT_BRANCHES_STS },
+      up:{ label:"王寺行（南生駒・平群・信貴山下・王寺）", destJa:"王寺", destEn:"Oji", sts:mirrorStations(KT_BRANCHES_STS) }
+    },
+
+    /* ===== OSAKA METRO (ALL 9 LINES) ===== */
+    "metro_midosuji": {
+      cat:"metro", name:"御堂筋線（30000系・10両・CS-ATC）", shortService:"御堂筋線", badge:"M 10両・赤帯", color:"#e5171f",
+      desc:"江坂〜新大阪〜梅田〜なんば〜天王寺〜なかもず（シャンゼリゼ発車メロ）",
+      maxSpd:75, acc:3.2, brk:4.5, cars:10, stopMark:"10", tractionType:"metro_igbt", doorType:"electric", powerSystem:"third_rail", jointPitch:20, isMetro:true, trainModel:"metro_midosuji",
+      down:{ label:"南行（梅田・なんば・なかもず方面）", destJa:"なかもず", destEn:"Nakamozu", sts:M_MIDOSUJI },
+      up:{ label:"北行（なんば・梅田・江坂方面）", destJa:"新大阪・江坂", destEn:"Shin-Osaka and Esaka", sts:mirrorStations(M_MIDOSUJI) }
+    },
+    "metro_tanimachi": {
+      cat:"metro", name:"谷町線（30000系・6両・CS-ATC）", shortService:"谷町線", badge:"T 6両・紫帯", color:"#522886",
+      desc:"大日〜東梅田〜天満橋〜天王寺〜八尾南",
+      maxSpd:75, acc:3.2, brk:4.5, cars:6, stopMark:"6", tractionType:"metro_igbt", doorType:"electric", powerSystem:"third_rail", jointPitch:20, isMetro:true, trainModel:"metro_tanimachi",
+      down:{ label:"南行（東梅田・天王寺・八尾南方面）", destJa:"八尾南", destEn:"Yaominami", sts:M_TANIMACHI },
+      up:{ label:"北行（天王寺・東梅田・大日方面）", destJa:"大日", destEn:"Dainichi", sts:mirrorStations(M_TANIMACHI) }
+    },
+    "metro_yotsubashi": {
+      cat:"metro", name:"四つ橋線（23系・6両・CS-ATC）", shortService:"四つ橋線", badge:"Y 6両・青帯", color:"#0078ba",
+      desc:"西梅田〜肥後橋〜四ツ橋〜なんば〜住之江公園",
+      maxSpd:75, acc:3.2, brk:4.5, cars:6, stopMark:"6", tractionType:"metro_gto", doorType:"electric", powerSystem:"third_rail", jointPitch:20, isMetro:true, trainModel:"metro_yotsubashi",
+      down:{ label:"南行（四ツ橋・なんば・住之江公園方面）", destJa:"住之江公園", destEn:"Suminoekoen", sts:M_YOTSUBASHI },
+      up:{ label:"北行（なんば・四ツ橋・西梅田方面）", destJa:"西梅田", destEn:"Nishi-Umeda", sts:mirrorStations(M_YOTSUBASHI) }
+    },
+    "metro_chuo": {
+      cat:"metro", name:"中央線（400系宇宙船・6両・夢洲直通）", shortService:"中央線", badge:"C 6両・緑帯", color:"#019a66",
+      desc:"夢洲〜コスモスクエア〜弁天町〜本町〜森ノ宮〜長田",
+      maxSpd:80, acc:3.2, brk:4.5, cars:6, stopMark:"6", tractionType:"sic_vvvf", doorType:"electric", powerSystem:"third_rail", jointPitch:20, isMetro:true, trainModel:"metro_400",
+      down:{ label:"東行（弁天町・本町・長田方面）", destJa:"本町・長田", destEn:"Hommachi and Nagata", sts:M_CHUO },
+      up:{ label:"西行（本町・コスモスクエア・夢洲方面）", destJa:"コスモスクエア・夢洲", destEn:"Cosmosquare and Yumeshima", sts:mirrorStations(M_CHUO) }
+    },
+    "metro_sennichimae": {
+      cat:"metro", name:"千日前線（25系・4両ワンマン）", shortService:"千日前線", badge:"S 4両・桃帯", color:"#e44d93",
+      desc:"野田阪神〜なんば〜日本橋〜鶴橋〜南巽",
+      maxSpd:75, acc:3.2, brk:4.5, cars:4, stopMark:"4", tractionType:"metro_gto", doorType:"electric", powerSystem:"third_rail", jointPitch:20, isMetro:true, trainModel:"metro_sennichimae",
+      down:{ label:"東行（なんば・鶴橋・南巽方面）", destJa:"南巽", destEn:"Minami-Tatsumi", sts:M_SENNICHIMAE },
+      up:{ label:"西行（鶴橋・なんば・野田阪神方面）", destJa:"野田阪神", destEn:"Noda-Hanshin", sts:mirrorStations(M_SENNICHIMAE) }
+    },
+    "metro_sakaisuji": {
+      cat:"metro", name:"堺筋線（66系・8両・茶帯）", shortService:"堺筋線", badge:"K 8両・茶帯", color:"#814721",
+      desc:"天神橋筋六丁目〜北浜〜堺筋本町〜日本橋〜天下茶屋",
+      maxSpd:75, acc:3.2, brk:4.5, cars:8, stopMark:"8", tractionType:"metro_igbt", doorType:"electric", powerSystem:"overhead", jointPitch:20, isMetro:true, trainModel:"metro_sakaisuji",
+      down:{ label:"南行（堺筋本町・日本橋・天下茶屋方面）", destJa:"天下茶屋", destEn:"Tengachaya", sts:M_SAKAISUJI },
+      up:{ label:"北行（日本橋・北浜・天神橋筋六丁目方面）", destJa:"天神橋筋六丁目", destEn:"Tenjimbashisuji 6-chome", sts:mirrorStations(M_SAKAISUJI) }
+    },
+    "metro_nagahori": {
+      cat:"metro", name:"長堀鶴見緑地線（70系リニア・4両）", shortService:"長堀鶴見緑地線", badge:"N 4両・リニア", color:"#a9cc51",
+      desc:"大正〜心斎橋〜森ノ宮〜京橋〜門真南（鉄輪式リニアモーター）",
+      maxSpd:70, acc:3.3, brk:4.6, cars:4, stopMark:"4", tractionType:"linear_motor", doorType:"electric", powerSystem:"overhead", jointPitch:18, isMetro:true, trainModel:"metro_nagahori",
+      down:{ label:"東行（心斎橋・京橋・門真南方面）", destJa:"門真南", destEn:"Kadoma-minami", sts:M_NAGAHORI },
+      up:{ label:"西行（京橋・心斎橋・大正方面）", destJa:"大正", destEn:"Taisho", sts:mirrorStations(M_NAGAHORI) }
+    },
+    "metro_imazatosuji": {
+      cat:"metro", name:"今里筋線（80系リニア・4両）", shortService:"今里筋線", badge:"I 4両・リニア", color:"#ee7b1a",
+      desc:"井高野〜太子橋今市〜蒲生四丁目〜緑橋〜今里（リニアモーター）",
+      maxSpd:70, acc:3.3, brk:4.6, cars:4, stopMark:"4", tractionType:"linear_motor", doorType:"electric", powerSystem:"overhead", jointPitch:18, isMetro:true, trainModel:"metro_imazatosuji",
+      down:{ label:"南行（太子橋今市・蒲生四丁目・今里方面）", destJa:"今里", destEn:"Imazato", sts:M_IMAZATOSUJI },
+      up:{ label:"北行（蒲生四丁目・井高野方面）", destJa:"井高野", destEn:"Itakano", sts:mirrorStations(M_IMAZATOSUJI) }
+    },
+    "metro_newtram": {
+      cat:"metro", name:"ニュートラム（200系AGTゴムタイヤ・4両）", shortService:"ニュートラム", badge:"P 4両・AGT", color:"#00a0de",
+      desc:"コスモスクエア〜トレードセンター前〜中ふ頭〜住之江公園",
+      maxSpd:60, acc:3.4, brk:4.8, cars:4, stopMark:"4", tractionType:"rubber_agt", doorType:"electric", powerSystem:"guideway", jointPitch:15, isMetro:true, trainModel:"metro_newtram",
+      down:{ label:"南行（中ふ頭・住之江公園方面）", destJa:"住之江公園", destEn:"Suminoekoen", sts:M_NEWTRAM },
+      up:{ label:"北行（中ふ頭・コスモスクエア方面）", destJa:"コスモスクエア", destEn:"Cosmosquare", sts:mirrorStations(M_NEWTRAM) }
+    }
+  };
+
+  /* =========================================================
+     2. ROLLING STOCK SPECS & UNIFIED 3D TRACK GEOMETRY SOLVER
+     ========================================================= */
+  const TRAIN_PALETTES = {
+    jr_225:        { body:"#cbd5e1", nose:"#334155", roof:"#475569", s1:"#0284c7", s2:"#92400e", doors:3, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:true,  oct400:false, headLight:"#e0f2fe" },
+    jr_683:        { body:"#f8fafc", nose:"#1e293b", roof:"#334155", s1:"#0284c7", s2:"#f97316", doors:2, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:true,  baffle:false, oct400:false, headLight:"#fef9c3" },
+    jr_281:        { body:"#f8fafc", nose:"#1e3a8a", roof:"#1e3a8a", s1:"#dc2626", s2:"#facc15", doors:2, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:true,  baffle:false, oct400:false, headLight:"#fef9c3" },
+    jr_hot7000:    { body:"#cbd5e1", nose:"#0369a1", roof:"#475569", s1:"#0284c7", s2:"#38bdf8", doors:2, panto:false, thirdRail:false, cargo:false, kt8a:false, stream:true,  baffle:false, oct400:false, headLight:"#fde047" },
+    jr_321:        { body:"#cbd5e1", nose:"#1e293b", roof:"#475569", s1:"#1e3a8a", s2:"#f97316", doors:4, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#e0f2fe" },
+    jr_323:        { body:"#cbd5e1", nose:"#1e293b", roof:"#475569", s1:"#ea580c", s2:"#78350f", doors:3, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:true,  oct400:false, headLight:"#e0f2fe" },
+    jr_225_5000:   { body:"#cbd5e1", nose:"#334155", roof:"#475569", s1:"#0284c7", s2:"#38bdf8", doors:3, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:true,  oct400:false, headLight:"#e0f2fe" },
+    jr_221:        { body:"#fefce8", nose:"#f8fafc", roof:"#64748b", s1:"#92400e", s2:"#15803d", doors:3, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:true,  oct400:false, headLight:"#fde047" },
+    jr_225_6000:   { body:"#cbd5e1", nose:"#334155", roof:"#475569", s1:"#ca8a04", s2:"#ea580c", doors:3, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:true,  oct400:false, headLight:"#e0f2fe" },
+    jr_287:        { body:"#f8fafc", nose:"#334155", roof:"#475569", s1:"#0d9488", s2:"#0284c7", doors:2, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:true,  baffle:false, oct400:false, headLight:"#e0f2fe" },
+    jr_m250:       { body:"#1e3a8a", nose:"#0f172a", roof:"#334155", s1:"#38bdf8", s2:"#e2e8f0", doors:1, panto:true,  thirdRail:false, cargo:true,  kt8a:false, stream:true,  baffle:false, oct400:false, headLight:"#fef9c3" },
+    ef210_cargo:   { body:"#1d4ed8", nose:"#1e3a8a", roof:"#334155", s1:"#f8fafc", s2:"#facc15", doors:1, panto:true,  thirdRail:false, cargo:true,  kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#fde047" },
+    kt_hinotori:   { body:"#b91c1c", nose:"#991b1b", roof:"#1e293b", s1:"#facc15", s2:"#7f1d1d", doors:2, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:true,  baffle:false, oct400:false, headLight:"#fef9c3" },
+    kt_shimakaze:  { body:"#f8fafc", nose:"#0284c7", roof:"#0284c7", s1:"#0369a1", s2:"#facc15", doors:2, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:true,  baffle:false, oct400:false, headLight:"#e0f2fe" },
+    kt_8a:         { body:"#f8fafc", nose:"#be123c", roof:"#be123c", s1:"#be123c", s2:"#1e293b", doors:4, panto:true,  thirdRail:false, cargo:false, kt8a:true,  stream:false, baffle:false, oct400:false, headLight:"#fef08a" },
+    kt_maroon:     { body:"#f8fafc", nose:"#9f1239", roof:"#9f1239", s1:"#9f1239", s2:"#be123c", doors:4, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#fde047" },
+    kt_7020:       { body:"#f8fafc", nose:"#334155", roof:"#475569", s1:"#ea580c", s2:"#65a30d", doors:3, panto:false, thirdRail:true,  cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#fef9c3" },
+    kt_symphony:   { body:"#1e1b4b", nose:"#0f172a", roof:"#0f172a", s1:"#facc15", s2:"#d97706", doors:2, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#fef08a" },
+    metro_midosuji:{ body:"#e2e8f0", nose:"#1e293b", roof:"#475569", s1:"#e5171f", s2:"#991b1b", doors:4, panto:false, thirdRail:true,  cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#fef9c3" },
+    metro_tanimachi:{body:"#e2e8f0", nose:"#1e293b", roof:"#475569", s1:"#522886", s2:"#7e22ce", doors:4, panto:false, thirdRail:true,  cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#fef9c3" },
+    metro_yotsubashi:{body:"#e2e8f0",nose:"#1e293b", roof:"#475569", s1:"#0078ba", s2:"#0284c7", doors:4, panto:false, thirdRail:true,  cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#fef9c3" },
+    metro_400:     { body:"#f1f5f9", nose:"#0f172a", roof:"#334155", s1:"#019a66", s2:"#10b981", doors:4, panto:false, thirdRail:true,  cargo:false, kt8a:false, stream:false, baffle:false, oct400:true,  headLight:"#e0f2fe" },
+    metro_sennichimae:{body:"#e2e8f0",nose:"#1e293b",roof:"#475569", s1:"#e44d93", s2:"#be185d", doors:4, panto:false, thirdRail:true,  cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#fef9c3" },
+    metro_sakaisuji:{body:"#e2e8f0", nose:"#334155", roof:"#475569", s1:"#814721", s2:"#b45309", doors:4, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#fde047" },
+    metro_nagahori:{ body:"#f1f5f9", nose:"#1e293b", roof:"#475569", s1:"#a9cc51", s2:"#65a30d", doors:3, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#e0f2fe" },
+    metro_imazatosuji:{body:"#f1f5f9",nose:"#1e293b",roof:"#475569",s1:"#ee7b1a", s2:"#c2410c", doors:3, panto:true,  thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#e0f2fe" },
+    metro_newtram: { body:"#f8fafc", nose:"#0284c7", roof:"#334155", s1:"#00a0de", s2:"#facc15", doors:2, panto:false, thirdRail:false, cargo:false, kt8a:false, stream:false, baffle:false, oct400:false, headLight:"#fef9c3" }
+  };
+
+  function getTrackGeometry(W, H, z) {
+    const zClamped = Math.max(2, Math.min(1250, z));
+    const p = 18 / (zClamped + 18);
+    const horY = H * 0.44;
+    const sts = getDirObj().sts;
+    const currSt = sts[sim.stIdx] || sts[0];
+    const grade = currSt.grade || 0;
+
+    const worldZ = sim.distM + zClamped;
+    const curvature = Math.sin(worldZ * 0.0014) * 0.85 + Math.cos(worldZ * 0.00065) * 0.45;
+    const curveShift = Math.pow(1 - p, 1.65) * curvature * (W * 0.16);
+    const gradeLift = Math.pow(1 - p, 1.25) * (grade * 1.15);
+
+    const y = horY + Math.pow(p, 1.38) * (H - horY) - gradeLift;
+    const scale = Math.pow(p, 1.38);
+    const ownCenterX = W * 0.37 + curveShift;
+    const gaugeHalf = 7 + scale * (W * 0.115);
+    const oppCenterX = ownCenterX + gaugeHalf * 2.95;
+    const catenaryY = y - gaugeHalf * 3.15;
+
+    return { z: zClamped, p, scale, y, ownCenterX, oppCenterX, gaugeHalf, catenaryY, curvature };
+  }
+
+  function drawMenuSideCar(ctx, modelKey, x, railTopY, w, h, wheelPhase, carIdx) {
+    const pal = TRAIN_PALETTES[modelKey] || TRAIN_PALETTES.jr_225;
+    const isLead = (carIdx === 0);
+    const wheelR = Math.max(2.6, h * 0.12);
+    const y = railTopY - h;
+
+    [x + w * 0.22, x + w * 0.78].forEach(bx => {
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(bx - w * 0.12, railTopY - wheelR * 2.25, w * 0.24, wheelR * 1.45);
+      ctx.fillStyle = "#090d16";
+      ctx.fillRect(bx - w * 0.08, railTopY - wheelR * 2.55, w * 0.16, wheelR * 0.35);
+      if (pal.thirdRail) {
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(bx - w * 0.05, railTopY - wheelR * 0.75, w * 0.10, 2.5);
+      }
+      [-w * 0.065, w * 0.065].forEach(dx => {
+        const wx = bx + dx, wy = railTopY - wheelR;
+        ctx.fillStyle = "#334155";
+        ctx.beginPath(); ctx.arc(wx, wy, wheelR + 1, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#94a3b8";
+        ctx.beginPath(); ctx.arc(wx, wy, wheelR * 0.86, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(wx, wy, wheelR * 0.34, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(wx + Math.cos(wheelPhase) * wheelR * 0.7, wy + Math.sin(wheelPhase) * wheelR * 0.7);
+        ctx.lineTo(wx - Math.cos(wheelPhase) * wheelR * 0.7, wy - Math.sin(wheelPhase) * wheelR * 0.7);
+        ctx.stroke();
+      });
+    });
+
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(x + w * 0.34, railTopY - wheelR * 2.25, w * 0.15, wheelR * 1.45);
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(x + w * 0.51, railTopY - wheelR * 2.15, w * 0.15, wheelR * 1.35);
+
+    const bodyTop = y + h * 0.14;
+    const bodyH = h * 0.67;
+
+    if (pal.cargo && !isLead) {
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(x, bodyTop + bodyH * 0.76, w, bodyH * 0.24);
+      const cols = ["#0284c7", "#991b1b", "#15803d", "#1d4ed8"];
+      ctx.fillStyle = cols[(carIdx * 2) % cols.length];
+      ctx.fillRect(x + w * 0.04, bodyTop + bodyH * 0.12, w * 0.44, bodyH * 0.64);
+      ctx.fillStyle = cols[(carIdx * 2 + 1) % cols.length];
+      ctx.fillRect(x + w * 0.52, bodyTop + bodyH * 0.12, w * 0.44, bodyH * 0.64);
+      return;
+    }
+
+    ctx.fillStyle = pal.roof;
+    ctx.fillRect(x + (isLead && pal.stream ? 10 : (isLead ? 3 : 0)), y + h * 0.08, w - (isLead && pal.stream ? 10 : (isLead ? 3 : 0)), h * 0.07);
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(x + w * 0.28, y + h * 0.03, w * 0.18, h * 0.05);
+    ctx.fillRect(x + w * 0.58, y + h * 0.03, w * 0.18, h * 0.05);
+    if (pal.panto && (isLead || carIdx % 2 === 1)) {
+      const px = x + w * 0.20;
+      ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 1.3;
+      ctx.beginPath();
+      ctx.moveTo(px - 4, y + h * 0.08); ctx.lineTo(px + 4, y + h * 0.01); ctx.lineTo(px - 4, y - h * 0.05);
+      ctx.moveTo(px - 9, y - h * 0.05); ctx.lineTo(px + 5, y - h * 0.05);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = pal.body;
+    ctx.beginPath();
+    if (isLead && pal.stream) {
+      ctx.moveTo(x + w * 0.16, bodyTop);
+      ctx.lineTo(x + w, bodyTop);
+      ctx.lineTo(x + w, bodyTop + bodyH);
+      ctx.lineTo(x, bodyTop + bodyH);
+      ctx.quadraticCurveTo(x, bodyTop + bodyH * 0.42, x + w * 0.16, bodyTop);
+    } else if (isLead) {
+      ctx.moveTo(x + 4, bodyTop);
+      ctx.lineTo(x + w, bodyTop);
+      ctx.lineTo(x + w, bodyTop + bodyH);
+      ctx.lineTo(x, bodyTop + bodyH);
+      ctx.lineTo(x, bodyTop + bodyH * 0.22);
+    } else {
+      ctx.rect(x, bodyTop, w, bodyH);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    if (pal.kt8a) {
+      ctx.fillStyle = "#be123c";
+      ctx.fillRect(x + (isLead ? 3 : 0), bodyTop, w - (isLead ? 3 : 0), bodyH * 0.48);
+    }
+
+    ctx.fillStyle = pal.s1;
+    ctx.fillRect(x + (isLead ? 2 : 0), bodyTop + bodyH * 0.56, w - (isLead ? 2 : 0), bodyH * 0.12);
+    ctx.fillStyle = pal.s2;
+    ctx.fillRect(x + (isLead ? 2 : 0), bodyTop + bodyH * 0.69, w - (isLead ? 2 : 0), bodyH * 0.06);
+
+    if (isLead) {
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(x + (pal.stream ? 6 : 2), bodyTop + bodyH * 0.14, Math.min(15, w * 0.14), bodyH * 0.38);
+      ctx.fillStyle = pal.headLight;
+      ctx.fillRect(x + 1, bodyTop + bodyH * 0.74, 5, 3.5);
+      if (pal.baffle) {
+        ctx.fillStyle = "#f97316";
+        ctx.fillRect(x - 2, bodyTop + bodyH * 0.08, 2.5, bodyH * 0.85);
+      }
+    }
+
+    const dCnt = pal.doors;
+    const uStart = isLead ? x + Math.min(20, w * 0.20) : x + w * 0.05;
+    const uW = (x + w - w * 0.04) - uStart;
+    const step = uW / dCnt;
+    for (let d = 0; d < dCnt; d++) {
+      const dx = uStart + d * step;
+      const winW = step * 0.54, winH = bodyH * 0.35, winY = bodyTop + bodyH * 0.16;
+      ctx.fillStyle = "#fef9c3";
+      ctx.fillRect(dx, winY, winW, winH);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(dx + 1, winY + 1, winW - 2, 1.5);
+      if ((d + carIdx) % 2 === 0 && winW > 5) {
+        ctx.fillStyle = "rgba(30,41,59,0.58)";
+        ctx.beginPath(); ctx.arc(dx + winW * 0.36, winY + winH * 0.48, Math.min(2.3, winW * 0.14), 0, Math.PI * 2); ctx.fill();
+      }
+      const doorX = dx + winW + 2, doorW = Math.max(3.5, step * 0.35);
+      ctx.fillStyle = pal.kt8a ? "#be123c" : "#94a3b8";
+      ctx.fillRect(doorX, bodyTop + bodyH * 0.12, doorW, bodyH * 0.84);
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(doorX + 1, winY, Math.max(2, doorW - 2), winH * 0.88);
+    }
+
+    ctx.fillStyle = "#090d16";
+    ctx.fillRect(x + w * 0.44, bodyTop + bodyH * 0.04, Math.min(18, w * 0.16), bodyH * 0.09);
+    ctx.fillStyle = "#fb923c";
+    ctx.fillRect(x + w * 0.45, bodyTop + bodyH * 0.06, Math.min(15, w * 0.13), bodyH * 0.045);
+  }
+
+  function renderMenuSidePreview() {
+    const cvs = document.getElementById("menuSidePreview");
+    if (!cvs) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rect = cvs.getBoundingClientRect();
+    const w = Math.max(280, rect.width || 340);
+    const h = 70;
+    if (cvs.width !== Math.round(w * dpr) || cvs.height !== Math.round(h * dpr)) {
+      cvs.width = Math.round(w * dpr);
+      cvs.height = Math.round(h * dpr);
+    }
+    const ctx = cvs.getContext("2d");
+    ctx.save();
+    ctx.scale(dpr, dpr);
+
+    const r = getRoute();
+    const isNight = document.getElementById("menuWeather")?.value === "night";
+    const bg = ctx.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, isNight ? "#030712" : "#0c4a6e");
+    bg.addColorStop(0.78, isNight ? "#0f172a" : "#38bdf8");
+    bg.addColorStop(0.79, "#1e293b");
+    bg.addColorStop(1, "#090d16");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    const railY = h - 9;
+    if (r.powerSystem === "overhead") {
+      ctx.strokeStyle = "rgba(226,232,240,0.45)";
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(w, 8); ctx.stroke();
+    } else if (r.powerSystem === "third_rail") {
+      ctx.fillStyle = "#f97316";
+      ctx.fillRect(0, railY - 4, w, 2);
+    }
+
+    ctx.fillStyle = "#e2e8f0";
+    ctx.fillRect(0, railY, w, 2.5);
+
+    const carW = Math.min(138, (w - 28) / 2.35);
+    const carH = 47;
+    for (let c = 0; c < 3; c++) {
+      const cx = 14 + c * (carW + 3);
+      if (cx > w) break;
+      drawMenuSideCar(ctx, r.trainModel, cx, railY, carW, carH, 0.5, c);
+      if (c < 2) {
+        ctx.fillStyle = "#1e293b";
+        ctx.fillRect(cx + carW, railY - carH + 8, 3, carH - 14);
+      }
+    }
+    ctx.restore();
+
+    const doorTag = r.doorType === "pneumatic" ? "空気式ドア(プシュー音)" : "電動ドア";
+    const pwrTag = r.powerSystem === "third_rail" ? "第三軌条" : (r.powerSystem === "guideway" ? "AGT案内軌条" : "架空電車線");
+    document.getElementById("previewTitle").textContent = r.name;
+    document.getElementById("previewSpec").textContent = `${r.cars}両編成 | 最高 ${r.maxSpd}km/h | ${doorTag} | ${pwrTag}`;
+  }
+
+  function draw3DTrainOnTrack(ctx, W, H, modelKey, zFront, numCars, trackSlot = "opp", wheelPhase = 0, isNight = false, isRaining = false, speedKmh = 90) {
+    const pal = TRAIN_PALETTES[modelKey] || TRAIN_PALETTES.jr_225;
+    const carLenM = 20.5;
+    const gapM = 0.8;
+    const totalCars = Math.min(6, numCars);
+
+    for (let c = totalCars - 1; c >= 0; c--) {
+      const z0 = zFront + c * (carLenM + gapM);
+      const z1 = z0 + carLenM;
+      if (z1 < 6 || z0 > 1180) continue;
+
+      const g0 = getTrackGeometry(W, H, Math.max(4, z0));
+      const g1 = getTrackGeometry(W, H, Math.min(1200, z1));
+
+      const cx0 = trackSlot === "opp" ? g0.oppCenterX : g0.ownCenterX;
+      const cx1 = trackSlot === "opp" ? g1.oppCenterX : g1.ownCenterX;
+
+      const halfW0 = g0.gaugeHalf * 1.12;
+      const halfW1 = g1.gaugeHalf * 1.12;
+      const wheelH0 = g0.gaugeHalf * 0.36;
+      const wheelH1 = g1.gaugeHalf * 0.36;
+      const bodyH0 = g0.gaugeHalf * 2.15;
+      const bodyH1 = g1.gaugeHalf * 2.15;
+
+      const railY0 = g0.y;
+      const railY1 = g1.y;
+      const floorY0 = railY0 - wheelH0;
+      const floorY1 = railY1 - wheelH1;
+      const roofY0 = floorY0 - bodyH0;
+      const roofY1 = floorY1 - bodyH1;
+
+      const isLead = (c === 0);
+
+      [0.2, 0.8].forEach(frac => {
+        const zw = z0 + carLenM * frac;
+        const gw = getTrackGeometry(W, H, Math.max(4, zw));
+        const wcx = trackSlot === "opp" ? gw.oppCenterX : gw.ownCenterX;
+        const wr = Math.max(1.8, gw.gaugeHalf * 0.17);
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(wcx - gw.gaugeHalf * 1.05, gw.y - wr * 2.1, gw.gaugeHalf * 2.1, wr * 1.1);
+        [-gw.gaugeHalf, gw.gaugeHalf].forEach(off => {
+          const wx = wcx + off;
+          const wy = gw.y - wr;
+          ctx.fillStyle = "#64748b";
+          ctx.beginPath(); ctx.arc(wx, wy, wr, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = Math.max(0.8, 1.3 * gw.scale);
+          ctx.beginPath();
+          ctx.moveTo(wx + Math.cos(wheelPhase) * wr * 0.75, wy + Math.sin(wheelPhase) * wr * 0.75);
+          ctx.lineTo(wx - Math.cos(wheelPhase) * wr * 0.75, wy - Math.sin(wheelPhase) * wr * 0.75);
+          ctx.stroke();
+        });
+      });
+
+      ctx.fillStyle = "#090d16";
+      ctx.beginPath();
+      ctx.moveTo(cx0 - halfW0 * 0.72, floorY0);
+      ctx.lineTo(cx0 + halfW0 * 0.72, floorY0);
+      ctx.lineTo(cx1 + halfW1 * 0.72, floorY1);
+      ctx.lineTo(cx1 - halfW1 * 0.72, floorY1);
+      ctx.closePath();
+      ctx.fill();
+
+      const sideRight = (cx1 >= cx0);
+      const sx0 = sideRight ? (cx0 + halfW0) : (cx0 - halfW0);
+      const sx1 = sideRight ? (cx1 + halfW1) : (cx1 - halfW1);
+
+      ctx.fillStyle = pal.body;
+      ctx.beginPath();
+      ctx.moveTo(sx0, roofY0);
+      ctx.lineTo(sx1, roofY1);
+      ctx.lineTo(sx1, floorY1);
+      ctx.lineTo(sx0, floorY0);
+      ctx.closePath();
+      ctx.fill();
+
+      if (pal.kt8a) {
+        ctx.fillStyle = "#be123c";
+        ctx.beginPath();
+        ctx.moveTo(sx0, roofY0);
+        ctx.lineTo(sx1, roofY1);
+        ctx.lineTo(sx1, roofY1 + bodyH1 * 0.48);
+        ctx.lineTo(sx0, roofY0 + bodyH0 * 0.48);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.fillStyle = pal.s1;
+      ctx.beginPath();
+      ctx.moveTo(sx0, roofY0 + bodyH0 * 0.56);
+      ctx.lineTo(sx1, roofY1 + bodyH1 * 0.56);
+      ctx.lineTo(sx1, roofY1 + bodyH1 * 0.70);
+      ctx.lineTo(sx0, roofY0 + bodyH0 * 0.70);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = pal.roof;
+      ctx.beginPath();
+      ctx.moveTo(cx0 - halfW0, roofY0);
+      ctx.lineTo(cx0 + halfW0, roofY0);
+      ctx.lineTo(cx1 + halfW1, roofY1);
+      ctx.lineTo(cx1 - halfW1, roofY1);
+      ctx.closePath();
+      ctx.fill();
+
+      if (pal.panto && (isLead || c % 2 === 1) && g0.catenaryY < roofY0) {
+        const px = cx0;
+        const pyBase = roofY0;
+        const pyWire = g0.catenaryY;
+        ctx.strokeStyle = "#e2e8f0";
+        ctx.lineWidth = Math.max(1.1, 2.2 * g0.scale);
+        ctx.beginPath();
+        ctx.moveTo(px - halfW0 * 0.25, pyBase);
+        ctx.lineTo(px + halfW0 * 0.28, (pyBase + pyWire) * 0.5);
+        ctx.lineTo(px - halfW0 * 0.15, pyWire);
+        ctx.moveTo(px - halfW0 * 0.48, pyWire);
+        ctx.lineTo(px + halfW0 * 0.48, pyWire);
+        ctx.stroke();
+
+        if ((speedKmh > 85 || isRaining) && Math.random() < (isRaining ? 0.09 : 0.025)) {
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(px, pyWire, Math.max(2.5, 6 * g0.scale), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      if (isLead) {
+        ctx.fillStyle = pal.body;
+        ctx.beginPath();
+        if (pal.stream) {
+          ctx.moveTo(cx0 - halfW0 * 0.72, roofY0);
+          ctx.lineTo(cx0 + halfW0 * 0.72, roofY0);
+          ctx.lineTo(cx0 + halfW0, roofY0 + bodyH0 * 0.45);
+          ctx.lineTo(cx0 + halfW0, floorY0);
+          ctx.lineTo(cx0 - halfW0, floorY0);
+          ctx.lineTo(cx0 - halfW0, roofY0 + bodyH0 * 0.45);
+        } else if (pal.oct400) {
+          const bevel = halfW0 * 0.24;
+          ctx.moveTo(cx0 - halfW0 + bevel, roofY0);
+          ctx.lineTo(cx0 + halfW0 - bevel, roofY0);
+          ctx.lineTo(cx0 + halfW0, roofY0 + bevel);
+          ctx.lineTo(cx0 + halfW0, floorY0 - bevel);
+          ctx.lineTo(cx0 + halfW0 - bevel, floorY0);
+          ctx.lineTo(cx0 - halfW0 + bevel, floorY0);
+          ctx.lineTo(cx0 - halfW0, floorY0 - bevel);
+          ctx.lineTo(cx0 - halfW0, roofY0 + bevel);
+        } else {
+          ctx.rect(cx0 - halfW0, roofY0, halfW0 * 2, bodyH0);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        if (pal.kt8a) {
+          ctx.fillStyle = "#be123c";
+          ctx.fillRect(cx0 - halfW0, roofY0, halfW0 * 2, bodyH0 * 0.48);
+        }
+
+        ctx.fillStyle = pal.s1;
+        ctx.fillRect(cx0 - halfW0, roofY0 + bodyH0 * 0.56, halfW0 * 2, bodyH0 * 0.13);
+        ctx.fillStyle = pal.s2;
+        ctx.fillRect(cx0 - halfW0, roofY0 + bodyH0 * 0.70, halfW0 * 2, bodyH0 * 0.06);
+
+        ctx.fillStyle = "#090d16";
+        ctx.fillRect(cx0 - halfW0 * 0.78, roofY0 + bodyH0 * 0.14, halfW0 * 1.56, bodyH0 * 0.34);
+
+        ctx.fillStyle = "#fb923c";
+        ctx.fillRect(cx0 - halfW0 * 0.55, roofY0 + bodyH0 * 0.04, halfW0 * 1.10, bodyH0 * 0.07);
+
+        if (pal.baffle) {
+          ctx.fillStyle = "#f97316";
+          ctx.fillRect(cx0 - halfW0 * 1.08, roofY0 + bodyH0 * 0.12, halfW0 * 0.08, bodyH0 * 0.80);
+          ctx.fillRect(cx0 + halfW0 * 1.00, roofY0 + bodyH0 * 0.12, halfW0 * 0.08, bodyH0 * 0.80);
+        }
+
+        const hlY = roofY0 + bodyH0 * 0.79;
+        const hlR = Math.max(2, halfW0 * 0.11);
+        [-halfW0 * 0.68, halfW0 * 0.68].forEach(hxOff => {
+          const hx = cx0 + hxOff;
+          ctx.fillStyle = pal.headLight;
+          ctx.beginPath(); ctx.arc(hx, hlY, hlR, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+    }
+  }
+
+  /* =========================================================
+     3. ULTRA-REALISTIC 3D TUNNELS, VIADUCTS, STATIONS & SIGNALS
+     ========================================================= */
+  function draw3DTunnel(ctx, W, H, r, currSt, singleTrack) {
+    const isShield = (currSt.structType === "shield" || r.isMetro || r.id === "kintetsu_keihanna");
+    ctx.fillStyle = "#03050a";
+    ctx.fillRect(0, 0, W, H);
+
+    const ringStep = isShield ? 18 : 26;
+    const offset = sim.distM % ringStep;
+    for (let z = 8 + (ringStep - offset); z <= 780; z += ringStep) {
+      const g = getTrackGeometry(W, H, z);
+      const centerX = singleTrack ? g.ownCenterX : (g.ownCenterX + g.oppCenterX) * 0.5;
+      const radX = g.gaugeHalf * (singleTrack ? 2.35 : 4.25);
+      const radY = g.gaugeHalf * (singleTrack ? 2.65 : 3.95);
+
+      // Tunnel wall lining arch (Horseshoe concrete vs Bolted circular shield)
+      ctx.strokeStyle = isShield ? "#1e293b" : "#334155";
+      ctx.lineWidth = Math.max(1.5, (isShield ? 3.5 : 5.0) * g.scale);
+      ctx.beginPath();
+      if (isShield) {
+        ctx.arc(centerX, g.y - radY * 0.35, radX, Math.PI * 0.88, Math.PI * 2.12);
+      } else {
+        ctx.moveTo(centerX - radX, g.y);
+        ctx.lineTo(centerX - radX * 0.96, g.y - radY * 0.45);
+        ctx.arc(centerX, g.y - radY * 0.45, radX * 0.96, Math.PI, 0);
+        ctx.lineTo(centerX + radX, g.y);
+      }
+      ctx.stroke();
+
+      // Multi-tier wall cable racks & bolted segment joints
+      if (g.scale > 0.14) {
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = Math.max(1, 2 * g.scale);
+        for (let tier = 0; tier < 3; tier++) {
+          const ty = g.y - (18 + tier * 11) * g.scale;
+          ctx.beginPath();
+          ctx.moveTo(centerX - radX * 0.96, ty);
+          ctx.lineTo(centerX - radX * 0.90, ty);
+          ctx.stroke();
+        }
+      }
+
+      // Tunnel Lighting (Sodium orange lamps in mountain tunnels / cool LED strips in shield tunnels)
+      if (Math.floor((sim.distM + z) / ringStep) % 3 === 0 && g.scale > 0.08) {
+        const lx = centerX - radX * 0.62;
+        const ly = g.y - radY * 0.86;
+        ctx.fillStyle = isShield ? "#e0f2fe" : "#fb923c";
+        ctx.fillRect(lx - 4 * g.scale, ly, 8 * g.scale, 3 * g.scale);
+      }
+
+      // Ceiling Jet Ventilation Fan in mountain tunnels
+      if (!isShield && Math.floor((sim.distM + z) / ringStep) % 8 === 0 && g.scale > 0.16) {
+        const jx = centerX;
+        const jy = g.y - radY * 1.26;
+        ctx.fillStyle = "#1e293b";
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(jx, jy, 9 * g.scale, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      // Green Emergency Exit Sign & Reflective Km Post
+      if (Math.floor((sim.distM + z) / ringStep) % 6 === 0 && g.scale > 0.18) {
+        const ex = centerX - radX * 0.92;
+        const ey = g.y - 28 * g.scale;
+        ctx.fillStyle = "#10b981";
+        ctx.fillRect(ex, ey, 8 * g.scale, 5 * g.scale);
+      }
+    }
+
+    // Tunnel Nameplate Banner when entering/exiting
+    if (currSt.tunnelName && (sim.segPos < 260 || getRemainingToNextStop() < 260)) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      fillRoundRect(ctx, W * 0.5 - 125, H * 0.22, 250, 26, 7);
+      ctx.strokeStyle = "#f97316";
+      ctx.lineWidth = 1.5;
+      strokeRoundRect(ctx, W * 0.5 - 125, H * 0.22, 250, 26, 7);
+      ctx.fillStyle = "#fef3c7";
+      ctx.font = "900 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`🚇 ${currSt.tunnelName}`, W * 0.5, H * 0.22 + 17);
+      ctx.textAlign = "left";
+    }
+  }
+
+  function drawViaductAndTruss(ctx, W, H, currSt, singleTrack, isNight) {
+    const stType = currSt.structType || "viaduct";
+    if (stType === "viaduct") {
+      // Concrete sound-barrier parapet walls along elevated viaduct
+      const zPts = [650, 420, 260, 150, 80, 38, 12, 4];
+      for (let i = 0; i < zPts.length - 1; i++) {
+        const gFar = getTrackGeometry(W, H, zPts[i]);
+        const gNear = getTrackGeometry(W, H, zPts[i + 1]);
+        const lFar = gFar.ownCenterX - gFar.gaugeHalf * 1.48;
+        const lNear = gNear.ownCenterX - gNear.gaugeHalf * 1.48;
+        const rFar = (singleTrack ? gFar.ownCenterX : gFar.oppCenterX) + gFar.gaugeHalf * 1.48;
+        const rNear = (singleTrack ? gNear.ownCenterX : gNear.oppCenterX) + gNear.gaugeHalf * 1.48;
+        const wallHFar = 26 * gFar.scale;
+        const wallHNear = 26 * gNear.scale;
+
+        ctx.fillStyle = isNight ? "#1e293b" : "#64748b";
+        ctx.beginPath();
+        ctx.moveTo(lFar, gFar.y - wallHFar);
+        ctx.lineTo(lNear, gNear.y - wallHNear);
+        ctx.lineTo(lNear, gNear.y + 4 * gNear.scale);
+        ctx.lineTo(lFar, gFar.y + 4 * gFar.scale);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(rFar, gFar.y - wallHFar);
+        ctx.lineTo(rNear, gNear.y - wallHNear);
+        ctx.lineTo(rNear, gNear.y + 4 * gNear.scale);
+        ctx.lineTo(rFar, gFar.y + 4 * gFar.scale);
+        ctx.closePath();
+        ctx.fill();
+
+        // Acoustic panel coping line
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = Math.max(1, 2.2 * gNear.scale);
+        ctx.beginPath();
+        ctx.moveTo(lFar, gFar.y - wallHFar); ctx.lineTo(lNear, gNear.y - wallHNear);
+        ctx.moveTo(rFar, gFar.y - wallHFar); ctx.lineTo(rNear, gNear.y - wallHNear);
+        ctx.stroke();
+      }
+    } else if (stType === "truss") {
+      // Steel Warren Truss Bridge Girders & Diagonal Bracing passing overhead
+      const trussColor = currSt.env === "coastal_bridge" ? "#0284c7" : "#b91c1c";
+      const bayLen = 36;
+      const offset = sim.distM % bayLen;
+      for (let z = 10 + (bayLen - offset); z <= 520; z += bayLen) {
+        const g0 = getTrackGeometry(W, H, z);
+        const g1 = getTrackGeometry(W, H, z + bayLen);
+        const l0 = g0.ownCenterX - g0.gaugeHalf * 1.42;
+        const r0 = (singleTrack ? g0.ownCenterX : g0.oppCenterX) + g0.gaugeHalf * 1.42;
+        const l1 = g1.ownCenterX - g1.gaugeHalf * 1.42;
+        const r1 = (singleTrack ? g1.ownCenterX : g1.oppCenterX) + g1.gaugeHalf * 1.42;
+        const top0 = g0.catenaryY - 14 * g0.scale;
+        const top1 = g1.catenaryY - 14 * g1.scale;
+
+        ctx.strokeStyle = trussColor;
+        ctx.lineWidth = Math.max(1.5, 4.5 * g0.scale);
+        ctx.beginPath();
+        // Vertical & diagonal truss chords
+        ctx.moveTo(l0, g0.y); ctx.lineTo(l0, top0); ctx.lineTo(r0, top0); ctx.lineTo(r0, g0.y);
+        ctx.moveTo(l0, g0.y); ctx.lineTo(l1, top1);
+        ctx.moveTo(r0, g0.y); ctx.lineTo(r1, top1);
+        ctx.stroke();
+      }
+    }
+  }
+
+  function drawJapaneseSignal(ctx, x, groundY, scale, aspect = "G", label = "出発 1", junctionRoute = "", isTerminal = false) {
+    const s = Math.max(0.28, scale * 1.35);
+    const mastH = 128 * s;
+    const mastW = Math.max(2.2, 5.2 * s);
+    const topY = groundY - mastH;
+
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(x - 7 * s, groundY - 6 * s, 14 * s, 6 * s);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.fillRect(x - mastW * 0.5, topY, mastW, mastH - 6 * s);
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = Math.max(0.8, 1.2 * s);
+    for (let ry = topY + 26 * s; ry < groundY - 12 * s; ry += 10 * s) {
+      ctx.beginPath(); ctx.moveTo(x - 5 * s, ry); ctx.lineTo(x + 5 * s, ry); ctx.stroke();
+    }
+
+    if (junctionRoute) {
+      const riW = 24 * s, riH = 18 * s;
+      const riY = topY - riH - 3 * s;
+      ctx.fillStyle = "#0f172a";
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = Math.max(0.8, 1.2 * s);
+      ctx.fillRect(x - riW * 0.5, riY, riW, riH);
+      ctx.strokeRect(x - riW * 0.5, riY, riW, riH);
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(x - riW * 0.32, riY + riH * 0.25, riW * 0.64, 2.5 * s);
+      ctx.fillRect(x - 1.5 * s, riY + riH * 0.25, 3 * s, riH * 0.55);
+    }
+
+    const headW = 22 * s;
+    const headH = 54 * s;
+    ctx.fillStyle = "#090d16";
+    fillRoundRect(ctx, x - headW * 0.5, topY, headW, headH, 10 * s);
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = Math.max(1, 1.6 * s);
+    strokeRoundRect(ctx, x - headW * 0.5, topY, headW, headH, 10 * s);
+
+    const lamps = [
+      { color: "#10b981", on: (aspect === "G" || aspect === "YG") },
+      { color: "#facc15", on: (aspect === "YG" || aspect === "Y" || aspect === "YY") },
+      { color: "#ef4444", on: (aspect === "R" || isTerminal) },
+      { color: "#facc15", on: (aspect === "YY") }
+    ];
+
+    const lensR = Math.max(1.8, 4.1 * s);
+    lamps.forEach((lp, idx) => {
+      const ly = topY + (9 + idx * 12) * s;
+      ctx.fillStyle = "#1e293b";
+      ctx.beginPath(); ctx.arc(x, ly, lensR * 1.15, 0, Math.PI * 2); ctx.fill();
+
+      if (lp.on) {
+        ctx.fillStyle = lp.color;
+        ctx.beginPath(); ctx.arc(x, ly, lensR, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath(); ctx.arc(x, ly, lensR * 0.36, 0, Math.PI * 2); ctx.fill();
+      } else {
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath(); ctx.arc(x, ly, lensR * 0.88, 0, Math.PI * 2); ctx.fill();
+      }
+
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = Math.max(1, 1.8 * s);
+      ctx.beginPath();
+      ctx.arc(x, ly, lensR * 1.25, Math.PI * 1.12, Math.PI * 1.88);
+      ctx.stroke();
+    });
+
+    if (s > 0.45) {
+      const pw = 24 * s, ph = 11 * s;
+      const py = topY + headH + 4 * s;
+      ctx.fillStyle = "#f8fafc";
+      ctx.strokeStyle = "#0f172a";
+      ctx.lineWidth = 1;
+      ctx.fillRect(x - pw * 0.5, py, pw, ph);
+      ctx.strokeRect(x - pw * 0.5, py, pw, ph);
+      ctx.fillStyle = "#0f172a";
+      ctx.font = `900 ${Math.max(7, Math.round(7.5 * s))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(label, x, py + ph * 0.76);
+      ctx.textAlign = "left";
+    }
+  }
+
+  function drawRepeaterSignal(ctx, x, groundY, scale, aspect = "G") {
+    const s = Math.max(0.28, scale * 1.2);
+    const mastH = 92 * s;
+    const topY = groundY - mastH;
+    ctx.fillStyle = "#64748b";
+    ctx.fillRect(x - 1.8 * s, topY, 3.6 * s, mastH);
+
+    const discR = 13 * s;
+    ctx.fillStyle = "#090d16";
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = Math.max(1, 1.5 * s);
+    ctx.beginPath(); ctx.arc(x, topY, discR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    const ang = aspect === "R" ? 0 : (aspect === "G" ? Math.PI * 0.5 : Math.PI * 0.25);
+    ctx.fillStyle = "#f8fafc";
+    [-6.5 * s, 0, 6.5 * s].forEach(d => {
+      const lx = x + Math.cos(ang) * d;
+      const ly = topY - Math.sin(ang) * d;
+      ctx.beginPath(); ctx.arc(lx, ly, 2.2 * s, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
+  function drawUltraRealisticStation(ctx, W, H, r, currSt, nextSt, remStop, isNight, singleTrack) {
+    const approaching = (remStop < 290);
+    const activeSt = (sim.vKmh < 2.0 && sim.segPos < 180) ? currSt : (approaching ? nextSt : currSt);
+    const zNear = approaching && sim.vKmh >= 2.0 ? Math.max(4, remStop - 140) : 4;
+    const zFar = zNear + 235;
+
+    const fFar = getTrackGeometry(W, H, zFar);
+    const fNear = getTrackGeometry(W, H, zNear);
+
+    const pRightFar = fFar.ownCenterX - fFar.gaugeHalf * 1.32;
+    const pRightNear = fNear.ownCenterX - fNear.gaugeHalf * 1.32;
+    const pLeftFar = Math.max(0, pRightFar - fFar.gaugeHalf * 5.2);
+    const pLeftNear = Math.max(-40, pRightNear - fNear.gaugeHalf * 5.2);
+
+    const platGrad = ctx.createLinearGradient(0, fFar.y, 0, fNear.y);
+    platGrad.addColorStop(0, isNight ? "#1e293b" : "#475569");
+    platGrad.addColorStop(1, isNight ? "#0f172a" : "#334155");
+    ctx.fillStyle = platGrad;
+    ctx.beginPath();
+    ctx.moveTo(pLeftFar, fFar.y);
+    ctx.lineTo(pRightFar, fFar.y);
+    ctx.lineTo(pRightNear, fNear.y);
+    ctx.lineTo(pLeftNear, fNear.y);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = "#090d16";
+    ctx.beginPath();
+    ctx.moveTo(pRightFar - 3 * fFar.scale, fFar.y);
+    ctx.lineTo(pRightFar, fFar.y);
+    ctx.lineTo(pRightNear, fNear.y + 8 * fNear.scale);
+    ctx.lineTo(pRightNear - 8 * fNear.scale, fNear.y + 8 * fNear.scale);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = "#f8fafc";
+    ctx.lineWidth = Math.max(1.2, 2.5 * fNear.scale);
+    ctx.beginPath();
+    ctx.moveTo(pRightFar - 2 * fFar.scale, fFar.y);
+    ctx.lineTo(pRightNear - 6 * fNear.scale, fNear.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = "#facc15";
+    ctx.lineWidth = Math.max(2, 5.5 * fNear.scale);
+    ctx.setLineDash([8 * fNear.scale, 3 * fNear.scale]);
+    ctx.beginPath();
+    ctx.moveTo(pRightFar - 6 * fFar.scale, fFar.y);
+    ctx.lineTo(pRightNear - 18 * fNear.scale, fNear.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const bridgeY = fFar.y - 68 * fFar.scale;
+    const bridgeH = 26 * fFar.scale;
+    ctx.fillStyle = isNight ? "#1e293b" : "#cbd5e1";
+    ctx.fillRect(pLeftFar, bridgeY, (fFar.oppCenterX + fFar.gaugeHalf * 2.5) - pLeftFar, bridgeH);
+    ctx.fillStyle = isNight ? "#fef08a" : "#0284c7";
+    ctx.fillRect(pLeftFar + 8 * fFar.scale, bridgeY + 5 * fFar.scale, (fFar.oppCenterX - pLeftFar) * 0.85, bridgeH * 0.45);
+
+    const roofFarY = fFar.y - 54 * fFar.scale;
+    const roofNearY = fNear.y - 165 * fNear.scale;
+    ctx.fillStyle = isNight ? "rgba(15,23,42,0.92)" : "rgba(30,41,59,0.88)";
+    ctx.beginPath();
+    ctx.moveTo(pLeftFar, roofFarY);
+    ctx.lineTo(pRightFar + 4 * fFar.scale, roofFarY);
+    ctx.lineTo(pRightNear + 12 * fNear.scale, roofNearY);
+    ctx.lineTo(pLeftNear, roofNearY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = Math.max(2, 4 * fNear.scale);
+    ctx.beginPath();
+    ctx.moveTo(pRightFar + 4 * fFar.scale, roofFarY);
+    ctx.lineTo(pRightNear + 12 * fNear.scale, roofNearY);
+    ctx.stroke();
+
+    for (let k = 0; k < 5; k++) {
+      const zObj = zNear + 22 + k * 42;
+      if (zObj > zFar) break;
+      const fo = getTrackGeometry(W, H, zObj);
+      const px = fo.ownCenterX - fo.gaugeHalf * 2.35;
+      const colH = 68 * fo.scale + 16;
+
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(px - 3 * fo.scale, fo.y - colH, 6 * fo.scale, colH);
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(px - 2 * fo.scale, fo.y - colH + 3 * fo.scale, 18 * fo.scale, 2.5 * fo.scale);
+
+      if (k % 2 === 1 && fo.scale > 0.18) {
+        const vmX = px - 22 * fo.scale;
+        const vmW = 14 * fo.scale, vmH = 26 * fo.scale;
+        ctx.fillStyle = k === 1 ? "#dc2626" : "#0284c7";
+        ctx.fillRect(vmX, fo.y - vmH, vmW, vmH);
+        ctx.fillStyle = "#fef9c3";
+        ctx.fillRect(vmX + 2 * fo.scale, fo.y - vmH + 3 * fo.scale, vmW - 4 * fo.scale, vmH * 0.48);
+
+        ctx.fillStyle = "#92400e";
+        ctx.fillRect(vmX - 24 * fo.scale, fo.y - 8 * fo.scale, 20 * fo.scale, 3 * fo.scale);
+      }
+
+      if (fo.scale > 0.16) {
+        for (let pIdx = 0; pIdx < 2; pIdx++) {
+          const paxX = fo.ownCenterX - fo.gaugeHalf * (1.58 + pIdx * 0.28);
+          const paxH = 21 * fo.scale + 4;
+          ctx.fillStyle = (k + pIdx) % 2 === 0 ? "#1e3a8a" : "#374151";
+          ctx.fillRect(paxX - 3 * fo.scale, fo.y - paxH * 0.72, 6 * fo.scale, paxH * 0.72);
+          ctx.fillStyle = "#fde68a";
+          ctx.beginPath(); ctx.arc(paxX, fo.y - paxH * 0.84, 2.6 * fo.scale + 0.8, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    const sbAnchor = getTrackGeometry(W, H, zNear + 38);
+    const sbX = Math.max(14, sbAnchor.ownCenterX - sbAnchor.gaugeHalf * 2.55);
+    const sbY = sbAnchor.y - 62 * sbAnchor.scale - 22;
+    const sbW = 152, sbH = 38;
+
+    ctx.strokeStyle = "#475569"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(sbX + 18, sbY - 14); ctx.lineTo(sbX + 18, sbY);
+    ctx.moveTo(sbX + sbW - 18, sbY - 14); ctx.lineTo(sbX + sbW - 18, sbY);
+    ctx.stroke();
+
+    ctx.fillStyle = r.isMetro ? "#090d16" : "#f8fafc";
+    fillRoundRect(ctx, sbX, sbY, sbW, sbH, 5);
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = 2.5;
+    strokeRoundRect(ctx, sbX, sbY, sbW, sbH, 5);
+
+    ctx.fillStyle = r.color;
+    ctx.fillRect(sbX + 2, sbY + sbH - 9, sbW - 4, 7);
+    fillRoundRect(ctx, sbX + 6, sbY + 5, 32, 18, 4);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 8.5px monospace";
+    ctx.fillText(activeSt.code || "A01", sbX + 9, sbY + 17);
+
+    ctx.fillStyle = r.isMetro ? "#f8fafc" : "#0f172a";
+    ctx.font = "900 11.5px sans-serif";
+    const cleanName = activeSt.name.split("（")[0];
+    ctx.fillText(cleanName, sbX + 43, sbY + 18);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "800 7.5px sans-serif";
+    ctx.fillText(`${activeSt.track}番のりば | ${r.shortService}`, sbX + 8, sbY + sbH - 3);
+
+    const ledX = sbX + sbW + 10, ledY = sbY + 2;
+    ctx.fillStyle = "#090d16";
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.5;
+    ctx.fillRect(ledX, ledY, 118, 30);
+    ctx.strokeRect(ledX, ledY, 118, 30);
+    ctx.fillStyle = "#fb923c";
+    ctx.font = "bold 8.5px monospace";
+    ctx.fillText(`${r.shortService} 12:04`, ledX + 5, ledY + 12);
+    ctx.fillStyle = "#4ade80";
+    ctx.fillText(`${getDirObj().destJa.slice(0, 7)} ${r.cars}両`, ledX + 5, ledY + 24);
+
+    const stopZ = Math.max(8, remStop);
+    if (stopZ < 240) {
+      const fStop = getTrackGeometry(W, H, stopZ);
+      const smX = fStop.ownCenterX - fStop.gaugeHalf * 1.42;
+      const smY = fStop.y - 36 * fStop.scale - 14;
+      const smR = Math.max(7, 13 * fStop.scale);
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(smX - 1.5, smY, 3, fStop.y - smY);
+      ctx.save();
+      ctx.translate(smX, smY);
+      ctx.rotate(Math.PI * 0.25);
+      ctx.fillStyle = "#f97316";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(-smR * 0.7, -smR * 0.7, smR * 1.4, smR * 1.4);
+      ctx.strokeRect(-smR * 0.7, -smR * 0.7, smR * 1.4, smR * 1.4);
+      ctx.restore();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `900 ${Math.max(8, Math.round(10 * fStop.scale))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(r.stopMark, smX, smY + 3.5);
+      ctx.textAlign = "left";
+    }
+
+    if (currSt.psd || nextSt.psd || r.isMetro) {
+      const slide = sim.doorsOpen ? 16 : 0;
+      for (let k = 0; k < 5; k++) {
+        const zPsd = zNear + 14 + k * 28;
+        const ft = getTrackGeometry(W, H, zPsd);
+        const px = ft.ownCenterX - ft.gaugeHalf * 1.32 - 8;
+        const ph = 32 * ft.scale + 10;
+        ctx.fillStyle = "rgba(148,163,184,0.92)";
+        ctx.fillRect(px - 7, ft.y - ph, 7, ph);
+        ctx.fillStyle = r.color;
+        ctx.fillRect(px - 7, ft.y - ph * 0.55, 7, 3);
+        ctx.fillStyle = "rgba(56,189,248,0.52)";
+        ctx.fillRect(px, ft.y - ph + 3, Math.max(2, 16 * ft.scale - slide * ft.scale), ph - 4);
+      }
+    }
+
+    if (singleTrack && activeSt.passingLoop) {
+      const zLoop = zNear + 42;
+      const gLoopFar = getTrackGeometry(W, H, zLoop + 75);
+      const gLoopNear = getTrackGeometry(W, H, zLoop - 10);
+      ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(gLoopFar.oppCenterX - gLoopFar.gaugeHalf, gLoopFar.y);
+      ctx.lineTo(gLoopNear.oppCenterX - gLoopNear.gaugeHalf, gLoopNear.y);
+      ctx.moveTo(gLoopFar.oppCenterX + gLoopFar.gaugeHalf, gLoopFar.y);
+      ctx.lineTo(gLoopNear.oppCenterX + gLoopNear.gaugeHalf, gLoopNear.y);
+      ctx.stroke();
+
+      const waitModel = r.cat === "kintetsu" ? "kt_maroon" : "jr_221";
+      draw3DTrainOnTrack(ctx, W, H, waitModel, zLoop, 3, "opp", 0, isNight, false, 0);
+    }
+  }
+
+  /* =========================================================
+     4. WEB AUDIO API: KINTETSU PNEUMATIC DOORS, HORNS & MELODIES
+     ========================================================= */
+  let audioCtx = null, masterGain = null;
+  let motorOsc = null, motorGain = null;
+  let rollNoise = null, rollGain = null;
+  let sharedNoiseBuf = null;
+
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.44;
+        masterGain.connect(audioCtx.destination);
+
+        motorOsc = audioCtx.createOscillator();
+        motorGain = audioCtx.createGain();
+        motorOsc.type = "triangle";
+        motorOsc.frequency.value = 60;
+        motorGain.gain.value = 0.0;
+        motorOsc.connect(motorGain);
+        motorGain.connect(masterGain);
+        motorOsc.start();
+
+        const bufSize = audioCtx.sampleRate * 2;
+        sharedNoiseBuf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+        const data = sharedNoiseBuf.getChannelData(0);
+        for (let i = 0; i < bufSize; i++) data[i] = (Math.random() * 2 - 1) * 0.35;
+
+        rollNoise = audioCtx.createBufferSource();
+        rollNoise.buffer = sharedNoiseBuf;
+        rollNoise.loop = true;
+        const filt = audioCtx.createBiquadFilter();
+        filt.type = "bandpass";
+        filt.frequency.value = 320;
+        rollGain = audioCtx.createGain();
+        rollGain.gain.value = 0.0;
+        rollNoise.connect(filt);
+        filt.connect(rollGain);
+        rollGain.connect(masterGain);
+        rollNoise.start();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) {}
+  }
+
+  function playNotes(notes, wave = "triangle", vol = 0.23) {
+    unlockAudio();
+    if (!audioCtx || !masterGain) return;
+    const now = audioCtx.currentTime;
+    notes.forEach(([freq, dur, delay]) => {
+      try {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(freq, now + delay);
+        g.gain.setValueAtTime(0.0001, now + delay);
+        g.gain.exponentialRampToValueAtTime(vol, now + delay + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + delay + dur);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(now + delay); osc.stop(now + delay + dur + 0.03);
+      } catch (e) {}
+    });
+  }
+
+  function playAirDoorSound(opening) {
+    unlockAudio();
+    if (!audioCtx || !masterGain || !sharedNoiseBuf) return;
+    const now = audioCtx.currentTime;
+    try {
+      const hiss = audioCtx.createBufferSource();
+      hiss.buffer = sharedNoiseBuf;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(opening ? 2400 : 1950, now);
+      bp.Q.value = 1.6;
+      const hg = audioCtx.createGain();
+      hg.gain.setValueAtTime(0.001, now);
+      hg.gain.exponentialRampToValueAtTime(0.32, now + 0.04);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+      hiss.connect(bp); bp.connect(hg); hg.connect(masterGain);
+      hiss.start(now); hiss.stop(now + 0.45);
+
+      const thudDelay = opening ? 0.34 : 0.48;
+      const thudOsc = audioCtx.createOscillator();
+      const tg = audioCtx.createGain();
+      thudOsc.type = "sine";
+      thudOsc.frequency.setValueAtTime(98, now + thudDelay);
+      thudOsc.frequency.exponentialRampToValueAtTime(36, now + thudDelay + 0.16);
+      tg.gain.setValueAtTime(0.38, now + thudDelay);
+      tg.gain.exponentialRampToValueAtTime(0.001, now + thudDelay + 0.18);
+      thudOsc.connect(tg); tg.connect(masterGain);
+      thudOsc.start(now + thudDelay); thudOsc.stop(now + thudDelay + 0.2);
+    } catch (e) {}
+  }
+
+  function playDoorSound(opening) {
+    const r = getRoute();
+    if (r.doorType === "pneumatic") {
+      playAirDoorSound(opening);
+    } else {
+      playNotes(opening ? [[659.25,0.15,0],[523.25,0.22,0.15]] : [[523.25,0.15,0],[659.25,0.22,0.15]], "sine", 0.20);
+    }
+  }
+
+  function playApproachMelody(announce = true) {
+    const r = getRoute();
+    const st = getNextStopStation();
+    if (r.cat === "kintetsu") {
+      playNotes([[587.33,0.18,0],[783.99,0.18,0.18],[987.77,0.18,0.36],[1174.66,0.42,0.54]], "triangle", 0.24);
+    } else if (r.isMetro) {
+      if (opts.dir === "down") {
+        playNotes([[523.25,0.20,0],[659.25,0.20,0.20],[783.99,0.20,0.40],[1046.5,0.45,0.60]], "triangle", 0.24);
+      } else {
+        playNotes([[1046.5,0.20,0],[783.99,0.20,0.20],[659.25,0.20,0.40],[523.25,0.45,0.60]], "triangle", 0.24);
+      }
+    } else {
+      playNotes([[659.25,0.24,0],[523.25,0.24,0.24],[587.33,0.24,0.48],[392.00,0.45,0.72]], "sine", 0.24);
+    }
+    if (announce) showToast(`🎵 ${st.name} 接近メロディ鳴動`);
+  }
+
+  function playDepartureMelody(announce = true) {
+    const r = getRoute();
+    const currSt = getDirObj().sts[sim.stIdx] || getDirObj().sts[0];
+    if (r.cat === "kintetsu") {
+      playNotes([[523.25,0.16,0],[659.25,0.16,0.16],[783.99,0.16,0.32],[1046.5,0.16,0.48],[783.99,0.16,0.64],[1046.5,0.42,0.80]], "triangle", 0.24);
+    } else if (r.id === "metro_midosuji") {
+      playNotes([[659.25,0.20,0],[783.99,0.20,0.20],[880.00,0.30,0.40],[783.99,0.20,0.72],[659.25,0.20,0.92],[587.33,0.42,1.12]], "triangle", 0.25);
+    } else if (r.isMetro) {
+      playNotes([[587.33,0.20,0],[783.99,0.20,0.20],[987.77,0.42,0.40]], "triangle", 0.23);
+    } else {
+      playNotes([[440.00,0.20,0],[554.37,0.20,0.20],[659.25,0.20,0.40],[880.00,0.42,0.60]], "triangle", 0.23);
+    }
+    if (announce) showToast(`🎶 ${currSt.name} 発車メロディ鳴動`);
+  }
+
+  function triggerHorn() {
+    const r = getRoute();
+    if (r.cat === "kintetsu") {
+      playNotes([[349.23,0.44,0],[440.00,0.44,0],[587.33,0.40,0.03]], "sawtooth", 0.20);
+    } else if (r.isMetro) {
+      playNotes([[370,0.42,0],[466.16,0.42,0]], "sawtooth", 0.18);
+    } else {
+      playNotes([[330,0.46,0],[415.3,0.46,0],[659.25,0.42,0.02]], "sawtooth", 0.20);
+    }
+    showToast("📯 警笛吹鳴");
+  }
+
+  function playMusicHorn() {
+    const r = getRoute();
+    if (r.id === "kintetsu_hinotori") {
+      playNotes([[523.25,0.22,0],[659.25,0.22,0.22],[783.99,0.22,0.44],[987.77,0.22,0.66],[1046.5,0.52,0.88]], "triangle", 0.25);
+    } else if (r.id === "kintetsu_shimakaze") {
+      playNotes([[440,0.22,0],[587.33,0.22,0.22],[739.99,0.22,0.44],[880,0.52,0.66]], "triangle", 0.25);
+    } else if (r.id === "ltd_express") {
+      playNotes([[440,0.22,0],[554.37,0.22,0.22],[659.25,0.22,0.44],[880,0.50,0.66]], "sawtooth", 0.16);
+    } else {
+      playNotes([[523.25,0.18,0],[659.25,0.18,0.18],[783.99,0.18,0.36],[1046.5,0.42,0.54]], "triangle", 0.22);
+    }
+    showToast(`🎺 ${r.shortService} Mホーン・チャイム`);
+  }
+
+  function playJointClick(speedKmh) {
+    if (!audioCtx || !masterGain || speedKmh < 3) return;
+    const now = audioCtx.currentTime;
+    [0, 0.065].forEach(off => {
+      try {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(115 + Math.min(70, speedKmh * 0.4), now + off);
+        g.gain.setValueAtTime(0.05, now + off);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.045);
+        osc.connect(g); g.connect(masterGain);
+        osc.start(now + off); osc.stop(now + off + 0.05);
+      } catch (e) {}
+    });
+  }
+
+  function updateTractionAudio(speedKmh, notch, ducking) {
+    if (!audioCtx || !motorOsc || !motorGain || !rollGain) return;
+    const r = getRoute();
+    const now = audioCtx.currentTime;
+    const duck = ducking ? 0.18 : 1.0;
+    if (!sim.inGame || sim.isMenuOpen || speedKmh < 0.2) {
+      motorGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      rollGain.gain.setTargetAtTime(0.0001, now, 0.08);
+      return;
+    }
+    let freq = 65 + speedKmh * 3.4;
+    if (r.tractionType === "kintetsu_chopper") freq = 90 + (speedKmh % 24) * 16 + speedKmh * 2.1;
+    else if (r.tractionType === "kintetsu_sic" || r.tractionType === "sic_vvvf") freq = 95 + speedKmh * 4.5;
+    else if (r.tractionType === "linear_motor") freq = 140 + speedKmh * 6.8;
+    else if (r.tractionType === "metro_gto") freq = 80 + (speedKmh % 28) * 14 + speedKmh * 2.2;
+    else if (r.tractionType === "rubber_agt") freq = 70 + speedKmh * 2.6;
+
+    const pwr = Math.abs(notch) > 0 ? 0.075 : 0.022;
+    motorOsc.frequency.setTargetAtTime(Math.min(1150, freq), now, 0.06);
+    motorGain.gain.setTargetAtTime(pwr * duck, now, 0.08);
+    rollGain.gain.setTargetAtTime(Math.min(0.28, (speedKmh / 130) * 0.26) * duck, now, 0.08);
+  }
+
+  /* =========================================================
+     5. FEMALE VOICE BILINGUAL ANNOUNCEMENTS (SAFE iOS/ANDROID/PC)
+     ========================================================= */
+  let cachedVoices = [];
+  window.__uttPool = [];
+  const MALE_BLACKLIST = /(otoya|keita|ichiro|hattori|daichi|naoki|kenji|takumi|male|daniel|alex|fred|tom|arthur|oliver|george|harry)/i;
+  const FEMALE_PRIORITY = /(kyoko|o-ren|nanami|haruka|ayumi|sayaka|mizuki|yui|aoi|google 日本語|samantha|karen|victoria|moira|tessa|fiona|female)/i;
+
+  function refreshVoices() {
+    try {
+      if ("speechSynthesis" in window) cachedVoices = window.speechSynthesis.getVoices() || [];
+    } catch (e) {}
+  }
+  refreshVoices();
+  if ("speechSynthesis" in window && typeof window.speechSynthesis.onvoiceschanged !== "undefined") {
+    window.speechSynthesis.onvoiceschanged = refreshVoices;
+  }
+
+  function unlockSpeech() {
+    try {
+      if (!("speechSynthesis" in window)) return;
+      refreshVoices();
+      const u = new SpeechSynthesisUtterance("");
+      u.volume = 0;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function pickFemaleVoice(langPrefix) {
+    refreshVoices();
+    if (!cachedVoices.length) return null;
+    if (langPrefix === "ja" && opts.voiceName) {
+      const chosen = cachedVoices.find(v => v.name === opts.voiceName);
+      if (chosen) return chosen;
+    }
+    const matches = cachedVoices.filter(v => (v.lang || "").toLowerCase().startsWith(langPrefix) && !MALE_BLACKLIST.test(v.name));
+    return matches.find(v => FEMALE_PRIORITY.test(v.name)) || matches[0] || cachedVoices.find(v => !MALE_BLACKLIST.test(v.name)) || cachedVoices[0];
+  }
+
+  function stopPA() {
+    sim.paActive = false;
+    try { if ("speechSynthesis" in window) window.speechSynthesis.cancel(); } catch (e) {}
+    window.__uttPool = [];
+  }
+
+  function speakFemale(kind, title, jaText, enText, urgent = false) {
+    unlockAudio();
+    if (kind === "station") playApproachMelody(false);
+    else if (getRoute().cat === "kintetsu") playNotes([[523.25,0.18,0],[659.25,0.18,0.18],[783.99,0.18,0.36],[1046.5,0.36,0.54]], "triangle", 0.22);
+    else playNotes([[523.25,0.2,0],[659.25,0.2,0.2],[783.99,0.2,0.4],[659.25,0.4,0.6]], "sine", 0.22);
+
+    const banner = document.getElementById("paBanner");
+    if (banner) {
+      banner.innerHTML = `<strong>${title}</strong><br>${jaText}<br><span style="color:#e9d5ff;font-size:9px">${enText}</span>`;
+      banner.style.display = "block";
+      clearTimeout(banner._tm);
+      banner._tm = setTimeout(() => { banner.style.display = "none"; }, 11500);
+    }
+
+    try {
+      if (!("speechSynthesis" in window)) return;
+      if (urgent || window.speechSynthesis.speaking) window.speechSynthesis.cancel();
+      window.__uttPool = [];
+      sim.paActive = true;
+
+      const chunks = [];
+      jaText.split(/(?<=[。！？])/).map(s => s.trim()).filter(Boolean).forEach(t => chunks.push({ text: t, ja: true }));
+      if (enText) enText.split(/(?<=[.!?])/).map(s => s.trim()).filter(Boolean).forEach(t => chunks.push({ text: t, ja: false }));
+
+      chunks.forEach((c, idx) => {
+        const u = new SpeechSynthesisUtterance(c.text);
+        u.lang = c.ja ? "ja-JP" : "en-US";
+        const v = pickFemaleVoice(c.ja ? "ja" : "en");
+        if (v) u.voice = v;
+        u.pitch = kind === "station" ? Math.min(1.6, opts.voicePitch + 0.05) : opts.voicePitch;
+        u.rate = 1.02;
+        u.volume = 1.0;
+        if (idx === chunks.length - 1) {
+          u.onend = () => { sim.paActive = false; };
+          u.onerror = () => { sim.paActive = false; };
+        }
+        window.__uttPool.push(u);
+        window.speechSynthesis.speak(u);
+      });
+    } catch (e) {
+      sim.paActive = false;
+    }
+  }
+
+  function triggerOnboardPA(approaching = false) {
+    const r = getRoute();
+    const dObj = getDirObj();
+    const currSt = dObj.sts[sim.stIdx] || dObj.sts[0];
+    const nextStop = getNextStopStation();
+    const opJa = r.cat === "kintetsu" ? "近鉄" : (r.isMetro ? `Osaka Metro ${r.shortService}` : "JR西日本");
+    const opEn = r.cat === "kintetsu" ? "Kintetsu Railway" : (r.isMetro ? `Osaka Metro ${r.shortService}` : "JR-West");
+
+    let extraJa = "", extraEn = "";
+    if (nextStop.name.includes("大和西大寺")) {
+      extraJa = "京都線、橿原線はお乗り換えです。複雑なポイントを渡りますので、揺れにご注意ください。";
+      extraEn = "Please change here for the Kyoto and Kashihara lines.";
+    } else if (nextStop.name.includes("鶴橋")) {
+      extraJa = "JR大阪環状線はお乗り換えです。";
+      extraEn = "Please change here for the JR Osaka Loop Line.";
+    }
+
+    if (sim.safety.active) {
+      speakFemale("onboard", "📢【車内放送・女性声】安全確認抑止",
+        "ただいま、安全確認を行っております。安全が確認でき次第、運転を再開いたします。",
+        "We are currently conducting a safety check. Operation will resume shortly.", true);
+      return;
+    }
+    if (sim.overtake.active) {
+      speakFemale("onboard", "📢【車内放送・女性声】通過待ち案内",
+        "ただいま、特急列車の通過待ちを行っております。発車までしばらくお待ちください。",
+        "We are waiting for an express train to pass. Thank you for your patience.", false);
+      return;
+    }
+    if (currSt.splitHineno && sim.vKmh < 1.0) {
+      speakFemale("onboard", "📢【車内放送・女性声】日根野 4両＋4両分割案内",
+        "日根野に到着いたしました。前4両は関西空港行き、後ろ4両は和歌山行きとなります。",
+        "We have arrived at Hineno. The front four cars are bound for Kansai Airport, and the rear four cars are bound for Wakayama.", false);
+      return;
+    }
+    if (sim.vKmh < 1.0 && sim.doorsOpen) {
+      speakFemale("onboard", `📢【車内放送・女性声】${opJa} 発車前案内`,
+        `本日も、${opJa}をご利用いただきまして、ありがとうございます。この電車は、${dObj.destJa}行き、${r.shortService}です。次は、${nextStop.name}に停まります。`,
+        `Thank you for using ${opEn}. This is the ${r.shortService} bound for ${dObj.destEn}. The next stop is ${nextStop.name}.`, false);
+    } else if (approaching) {
+      speakFemale("onboard", `📢【車内放送・女性声】${opJa} 到着前案内`,
+        `まもなく、${nextStop.name}、${nextStop.name}に到着いたします。お出口は左側です。${extraJa}`,
+        `We will soon arrive at ${nextStop.name}. Doors on the left side will open. ${extraEn}`, false);
+    } else {
+      speakFemale("onboard", `📢【車内放送・女性声】${opJa} 走行中案内`,
+        `次は、${nextStop.name}、${nextStop.name}に停まります。${extraJa}`,
+        `The next stop is ${nextStop.name}. ${extraEn}`, false);
+    }
+  }
+
+  function triggerStationPA() {
+    const r = getRoute();
+    const dObj = getDirObj();
+    const currSt = dObj.sts[sim.stIdx] || dObj.sts[0];
+    const nextStop = getNextStopStation();
+    const opPrefix = r.cat === "kintetsu" ? "近鉄" : "";
+    if (sim.vKmh < 1.0) {
+      speakFemale("station", `🚉【駅放送・女性声】${opPrefix} 発車予告`,
+        `${currSt.track}番のりばから、${dObj.destJa}行き、${r.shortService}が発車いたします。閉まる扉にご注意ください。`,
+        `The ${r.shortService} bound for ${dObj.destEn} is now departing from Track ${currSt.track}. Please stand clear of the closing doors.`, false);
+    } else {
+      speakFemale("station", `🚉【駅放送・女性声】${opPrefix} 接近放送`,
+        `まもなく、${nextStop.track}番のりばに、${dObj.destJa}行き、${r.shortService}が、${r.cars}両編成でまいります。危険ですから、黄色い線の内側までお下がりください。`,
+        `Attention please. The ${r.shortService} bound for ${dObj.destEn} is arriving on Track ${nextStop.track}. Please stand behind the yellow line.`, false);
+    }
+  }
+
+  /* =========================================================
+     6. SIMULATION STATE, SIGNAL SOLVER & DRIVER TIMETABLE
+     ========================================================= */
+  const opts = {
+    menuFilter: "jr", lineId: "225_shinkaisoku", dir: "down",
+    weather: "clear", staffExpanded: false,
+    voiceName: "", voicePitch: 1.35
+  };
+
+  const sim = {
+    isMenuOpen: true, inGame: false,
+    stIdx: 0, segPos: 0, distM: 0,
+    vKmh: 0, notch: 0,
+    doorsOpen: true, doorAnim: 1.0,
+    paActive: false, approachMelPlayed: false, approachPAPlayed: false,
+    jointAccum: 0, signal: "G",
+    overtake: { active: false, timer: 0, trainZ: 900, model: "jr_225", label: "225系 新快速" },
+    safety: { active: false, timer: 0 },
+    oncoming: { active: false, z: 1100, model: "jr_225", speed: 105 },
+    raindrops: Array.from({ length: 80 }, () => ({ x: Math.random(), y: Math.random(), len: 12 + Math.random() * 20, spd: 0.8 + Math.random() * 1.1 }))
+  };
+
+  function getRoute() {
+    const r = ROUTES[opts.lineId] || ROUTES["225_shinkaisoku"];
+    return { ...r, id: opts.lineId };
+  }
+  function getDirObj() {
+    const r = getRoute();
+    return opts.dir === "up" ? r.up : r.down;
+  }
+  function getNextStopStation() {
+    const sts = getDirObj().sts;
+    for (let i = sim.stIdx + 1; i < sts.length; i++) if (sts[i].stop) return sts[i];
+    return sts[sts.length - 1];
+  }
+  function getRemainingToNextStop() {
+    const sts = getDirObj().sts;
+    if (sim.stIdx >= sts.length - 1) return 0;
+    let rem = Math.max(0, (sts[sim.stIdx + 1].dist || 1800) - sim.segPos);
+    for (let i = sim.stIdx + 1; i < sts.length; i++) {
+      if (sts[i].stop) break;
+      if (i + 1 < sts.length) rem += (sts[i + 1].dist || 1800);
+    }
+    return rem;
+  }
+  function isBlockSingleTrack() {
+    const sts = getDirObj().sts;
+    const curr = sts[sim.stIdx] || sts[0];
+    const next = sts[Math.min(sts.length - 1, sim.stIdx + 1)] || curr;
+    return !!(curr.singleTrack || next.singleTrack);
+  }
+
+  function computeSignalAspect() {
+    if (sim.safety.active || sim.overtake.active) return "R";
+    const sts = getDirObj().sts;
+    const isFinalStop = (sim.stIdx >= sts.length - 2 && getNextStopStation() === sts[sts.length - 1]);
+    const rem = getRemainingToNextStop();
+    if (isFinalStop) {
+      if (rem < 110) return "YY";
+      if (rem < 340) return "Y";
+      if (rem < 650) return "YG";
+    } else if (rem < 220 && sim.vKmh > 65) {
+      return "YG";
+    }
+    return "G";
+  }
+
+  function renderDriverStaff() {
+    const body = document.getElementById("cabStaffPanelBody");
+    if (!body) return;
+    const r = getRoute();
+    const sts = getDirObj().sts;
+    document.getElementById("spRouteName").textContent = `${r.shortService}`;
+    document.getElementById("spConsist").textContent = `${r.cars}両 | ◆${r.stopMark}`;
+
+    let html = "";
+    let mins = 12 * 60;
+    sts.forEach((st, idx) => {
+      if (idx > 0) mins += st.stop ? 2 : 1;
+      const hh = String(Math.floor(mins / 60) % 24).padStart(2, "0");
+      const mm = String(mins % 60).padStart(2, "0");
+      const isCurr = (idx === sim.stIdx);
+      let badge = st.stop ? `<span class="st-badge b-stop">●停</span>` : `<span class="st-badge b-pass">レ通</span>`;
+      if (st.passingLoop && st.singleTrack) badge = `<span class="st-badge b-sng">交換</span>`;
+      else if (st.stop && st.refuge && (opts.lineId === "jr_local_67" || opts.lineId === "kintetsu_nara_local")) badge = `<span class="st-badge b-wait">⏳待</span>`;
+      else if (st.splitHineno) badge = `<span class="st-badge b-wait">4+4</span>`;
+      const tStr = st.stop ? `${hh}:${mm}` : `レ${st.lim}`;
+      html += `<div class="st-row ${st.stop ? "stop" : "pass"} ${isCurr ? "curr" : ""}">
+        ${badge}
+        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${st.name}</div>
+        <div style="text-align:right;font-family:monospace">${tStr}</div>
+        <div style="text-align:center;color:#64748b">[${st.track}]</div>
+      </div>`;
+    });
+    body.innerHTML = html;
+    const currEl = body.querySelector(".st-row.curr");
+    if (currEl) body.scrollTop = Math.max(0, currEl.offsetTop - 44);
+  }
+
+  /* =========================================================
+     7. MENU RENDERING & GUARANTEED INSTANT DEPARTURE
+     ========================================================= */
+  function renderMenuCards() {
+    const list = document.getElementById("menuRouteList");
+    if (!list) return;
+    let html = "";
+    Object.entries(ROUTES).forEach(([id, r]) => {
+      if (r.cat !== opts.menuFilter) return;
+      const sel = (id === opts.lineId) ? "selected" : "";
+      html += `<div class="m-card-route ${sel}" data-rid="${id}">
+        <div class="rc-top">
+          <div class="rc-name">${r.name}</div>
+          <span class="rc-tag" style="background:${r.color}">${r.badge}</span>
+        </div>
+        <div class="rc-desc">${r.desc}</div>
+      </div>`;
+    });
+    list.innerHTML = html;
+    list.querySelectorAll(".m-card-route").forEach(card => {
+      card.addEventListener("click", () => {
+        opts.lineId = card.dataset.rid;
+        renderMenuCards();
+        populateMenuStations();
+        updateMenuDirButtons();
+        renderMenuSidePreview();
+      });
+    });
+    renderMenuSidePreview();
+  }
+
+  function populateMenuStations() {
+    const sel = document.getElementById("menuStartStation");
+    if (!sel) return;
+    const sts = getDirObj().sts;
+    sel.innerHTML = "";
+    sts.forEach((st, idx) => {
+      if (st.stop && idx < sts.length - 1) {
+        sel.add(new Option(`出発: ${st.name}（${st.track}番線）`, String(idx)));
+      }
+    });
+  }
+
+  function updateMenuDirButtons() {
+    const r = getRoute();
+    const bDn = document.getElementById("menuDirDown");
+    const bUp = document.getElementById("menuDirUp");
+    if (bDn && r.down) bDn.textContent = `⬇ ${r.down.label.split("（")[0]}`;
+    if (bUp && r.up) bUp.textContent = `⬆ ${r.up.label.split("（")[0]}`;
+    if (bDn) bDn.classList.toggle("on-dn", opts.dir === "down");
+    if (bUp) bUp.classList.toggle("on-up", opts.dir === "up");
+  }
+
+  function openMenu() {
+    sim.isMenuOpen = true;
+    sim.inGame = false;
+    sim.vKmh = 0;
+    sim.notch = 0;
+    stopPA();
+    const cab = document.getElementById("cabScreen");
+    const menu = document.getElementById("menuScreen");
+    const vm = document.getElementById("voiceModal");
+    if (cab) cab.style.display = "none";
+    if (vm) vm.style.display = "none";
+    if (menu) {
+      menu.style.display = "flex";
+      menu.style.visibility = "visible";
+      menu.style.pointerEvents = "auto";
+      menu.style.zIndex = "100";
+    }
+    renderMenuCards();
+    populateMenuStations();
+    updateMenuDirButtons();
+  }
+
+  function startFromMenu() {
+    unlockAudio();
+    unlockSpeech();
+    const startIdx = Number(document.getElementById("menuStartStation").value) || 0;
+    opts.weather = document.getElementById("menuWeather").value || "clear";
+
+    const menu = document.getElementById("menuScreen");
+    const vm = document.getElementById("voiceModal");
+    const cab = document.getElementById("cabScreen");
+    if (menu) {
+      menu.style.display = "none";
+      menu.style.visibility = "hidden";
+      menu.style.pointerEvents = "none";
+      menu.style.zIndex = "-10";
+    }
+    if (vm) vm.style.display = "none";
+    if (cab) cab.style.display = "flex";
+
+    sim.isMenuOpen = false;
+    sim.stIdx = Math.max(0, Math.min(getDirObj().sts.length - 2, startIdx));
+    sim.segPos = 0;
+    sim.vKmh = 0;
+    sim.notch = 0;
+    sim.doorsOpen = true;
+    sim.doorAnim = 1.0;
+    sim.approachMelPlayed = false;
+    sim.approachPAPlayed = false;
+    sim.signal = "G";
+    sim.overtake.active = false;
+    sim.safety.active = false;
+    sim.oncoming.active = false;
+    document.getElementById("eventBanner").style.display = "none";
+
+    resize();
+    renderDriverStaff();
+    sim.inGame = true;
+    syncHUD();
+    renderCabView();
+    showToast(`🚆 ${getRoute().shortService} 運転開始！「🚀 発車 / 加速 ＋」または画面タップで即発車`);
+  }
+
+  function triggerPowerOrDepart(targetNotch = 2) {
+    unlockAudio();
+    sim.isMenuOpen = false;
+    sim.inGame = true;
+    if (sim.safety.active) {
+      sim.safety.active = false;
+      sim.signal = "G";
+      document.getElementById("eventBanner").style.display = "none";
+    }
+    if (sim.overtake.active) {
+      sim.overtake.active = false;
+      sim.signal = "G";
+      document.getElementById("eventBanner").style.display = "none";
+    }
+    if (sim.doorsOpen || sim.doorAnim > 0) {
+      playDepartureMelody(false);
+      playDoorSound(false);
+      sim.doorsOpen = false;
+      sim.doorAnim = 0;
+    }
+    sim.notch = Math.max(1, Math.min(4, targetNotch));
+    if (sim.vKmh < 0.25) sim.vKmh = 0.4;
+    syncHUD();
+  }
+
+  function setNotch(n) {
+    unlockAudio();
+    const cl = n <= -8 ? -8 : Math.max(-7, Math.min(4, n));
+    if (cl > 0) {
+      triggerPowerOrDepart(cl);
+      return;
+    }
+    if (cl === -8 && sim.notch !== -8) {
+      speakFemale("onboard", "🚨【車内放送・女性声】非常ブレーキ",
+        "足元にご注意ください、急ブレーキです。", "Emergency brake applied. Please hold on.", true);
+    }
+    sim.notch = cl;
+    syncHUD();
+  }
+
+  function triggerOvertakeWait() {
+    const isKt = getRoute().cat === "kintetsu";
+    const picks = isKt ? [
+      { model: "kt_hinotori", label: "80000系 特急ひのとり（130km/h通過）" },
+      { model: "kt_shimakaze", label: "50000系 特急しまかぜ（130km/h通過）" }
+    ] : [
+      { model: "jr_225", label: "225系 新快速（130km/h通過）" },
+      { model: "jr_683", label: "683系 特急サンダーバード（130km/h通過）" }
+    ];
+    const p = picks[Math.floor(Math.random() * picks.length)];
+    sim.overtake = { active: true, timer: 9.0, trainZ: 950, model: p.model, label: p.label };
+    sim.signal = "R";
+    const eb = document.getElementById("eventBanner");
+    eb.textContent = `⏳ 通過待ち中（信号 R）: ${p.label}`;
+    eb.style.display = "block";
+    triggerOnboardPA(false);
+  }
+
+  function triggerSafetyCheck() {
+    sim.safety = { active: true, timer: 180 };
+    sim.signal = "R";
+    sim.notch = -8;
+    const eb = document.getElementById("eventBanner");
+    eb.textContent = `🚨 安全確認（信号 R・ATS強制EB）残り 180秒`;
+    eb.style.display = "block";
+    triggerOnboardPA(false);
+  }
+
+  function spawnOncomingTrain() {
+    if (isBlockSingleTrack()) return;
+    const r = getRoute();
+    const ktPool = ["kt_hinotori", "kt_shimakaze", "kt_8a", "kt_maroon", "kt_symphony"];
+    const jrPool = ["jr_225", "jr_683", "jr_281", "jr_hot7000", "jr_321", "jr_323", "jr_225_5000", "jr_221", "jr_287", "ef210_cargo"];
+    const model = r.cat === "kintetsu"
+      ? (r.id === "kintetsu_keihanna" ? "kt_7020" : ktPool[Math.floor(Math.random() * ktPool.length)])
+      : (r.isMetro ? r.trainModel : jrPool[Math.floor(Math.random() * jrPool.length)]);
+    sim.oncoming = { active: true, z: 1150, model, speed: r.isMetro ? 68 : (100 + Math.random() * 28) };
+  }
+
+  function syncHUD() {
+    const r = getRoute();
+    const nextStop = getNextStopStation();
+    const rem = getRemainingToNextStop();
+    const nStr = sim.notch === -8 ? "EB (非常)" : (sim.notch < 0 ? `B${Math.abs(sim.notch)}` : (sim.notch === 0 ? "N (惰行)" : `P${sim.notch}`));
+
+    sim.signal = computeSignalAspect();
+    const sigMap = {
+      "G":  { label: "進行 G",  col: "#10b981" },
+      "YG": { label: "減速 YG", col: "#84cc16" },
+      "Y":  { label: "注意 Y",  col: "#facc15" },
+      "YY": { label: "警戒 YY", col: "#f97316" },
+      "R":  { label: "停止 R",  col: "#ef4444" }
+    };
+    const sm = sigMap[sim.signal] || sigMap.G;
+
+    document.getElementById("hudSpeed").textContent = sim.vKmh.toFixed(1);
+    document.getElementById("hudLimit").textContent = `制限 ${nextStop.lim || r.maxSpd} km/h`;
+    document.getElementById("hudNotch").textContent = nStr;
+    document.getElementById("hudDoorState").textContent = sim.doorsOpen ? "🚪 開扉中" : "✅ 閉扉完了";
+    document.getElementById("hudDoorState").style.color = sim.doorsOpen ? "#fca5a5" : "#6ee7b7";
+    document.getElementById("hudSigDot").style.background = sm.col;
+    document.getElementById("hudSigText").textContent = sm.label;
+    document.getElementById("hudSigText").style.color = sm.col;
+
+    document.getElementById("hudNextStation").textContent = `次駅: ${nextStop.name}（${nextStop.track}番線）`;
+    document.getElementById("hudStopMark").textContent = `停目 ◆${r.stopMark}`;
+    document.getElementById("hudRemainDist").textContent = `${rem.toFixed(1)} m`;
+
+    const pct = Math.max(0, Math.min(92, (1 - Math.min(rem, 1200) / 1200) * 92));
+    document.getElementById("sgFill").style.width = `${pct}%`;
+
+    const singleTag = isBlockSingleTrack() ? " | 単線区間" : " | 複線";
+    document.getElementById("deckRouteLabel").textContent = `${r.shortService} ${r.cars}両${singleTag}`;
+
+    document.querySelectorAll("#notchButtons .n-btn").forEach(btn => {
+      const bn = Number(btn.dataset.n);
+      const isAct = (bn === sim.notch) ||
+        (bn === -2 && sim.notch >= -3 && sim.notch <= -1) ||
+        (bn === -5 && sim.notch >= -6 && sim.notch <= -4);
+      btn.classList.toggle("act", isAct);
+    });
+
+    const handle = document.getElementById("mcHandle");
+    if (handle) {
+      const ratio = (4 - sim.notch) / 12;
+      handle.style.top = `${10 + ratio * 80}%`;
+      handle.textContent = sim.notch === -8 ? "EB" : (sim.notch < 0 ? `B${Math.abs(sim.notch)}` : (sim.notch === 0 ? "N" : `P${sim.notch}`));
+    }
+  }
+
+  /* =========================================================
+     8. 3D PERSPECTIVE CAB VIEW RENDERER
+     ========================================================= */
+  const canvas = document.getElementById("simCanvas");
+  const ctx = canvas.getContext("2d");
+
+  function resize() {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(window.innerWidth * dpr);
+    canvas.height = Math.round(window.innerHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+
+  function renderCabView() {
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    const r = getRoute();
+    const sts = getDirObj().sts;
+    const currSt = sts[sim.stIdx] || sts[0];
+    const nextSt = sts[Math.min(sts.length - 1, sim.stIdx + 1)] || currSt;
+    const remStop = getRemainingToNextStop();
+    const inTunnel = ((currSt.env === "tunnel" || currSt.structType === "tunnel" || currSt.structType === "shield") && remStop > 170);
+    const isNight = (opts.weather === "night" || inTunnel);
+    const isEve = (opts.weather === "evening" && !inTunnel);
+    const isRaining = (opts.weather === "rain");
+    const horY = H * 0.44;
+    const singleTrack = isBlockSingleTrack();
+
+    if (inTunnel) {
+      draw3DTunnel(ctx, W, H, r, currSt, singleTrack);
+    } else {
+      const sky = ctx.createLinearGradient(0, 0, 0, horY);
+      if (isNight) { sky.addColorStop(0, "#02050e"); sky.addColorStop(1, "#0f172a"); }
+      else if (isEve) { sky.addColorStop(0, "#1e1b4b"); sky.addColorStop(0.55, "#be185d"); sky.addColorStop(1, "#f97316"); }
+      else if (isRaining) { sky.addColorStop(0, "#334155"); sky.addColorStop(1, "#64748b"); }
+      else { sky.addColorStop(0, "#0369a1"); sky.addColorStop(1, "#7dd3fc"); }
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, W, horY);
+
+      ctx.fillStyle = isNight ? "#060b19" : (currSt.env === "mountain" || currSt.env === "ikoma_slope" ? "#1e3a2f" : "#334155");
+      ctx.beginPath();
+      ctx.moveTo(0, horY);
+      for (let mx = 0; mx <= W + 60; mx += 60) {
+        ctx.lineTo(mx, horY - (28 + Math.sin(mx * 0.008 + 1.1) * 24 + Math.cos(mx * 0.018) * 14));
+      }
+      ctx.lineTo(W, horY);
+      ctx.closePath();
+      ctx.fill();
+
+      if (currSt.env === "coastal" || currSt.env === "coastal_bridge") {
+        ctx.fillStyle = isNight ? "#04162b" : "#0284c7";
+        ctx.fillRect(0, horY - 12, W * 0.48, 14);
+        if (currSt.env === "coastal_bridge") {
+          ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(W * 0.14, horY); ctx.lineTo(W * 0.14, horY - 84);
+          ctx.moveTo(W * 0.28, horY); ctx.lineTo(W * 0.28, horY - 84);
+          ctx.quadraticCurveTo(W * 0.21, horY - 22, W * 0.14, horY - 84);
+          ctx.stroke();
+        }
+      }
+
+      if (currSt.suzakuGate || nextSt.suzakuGate) {
+        const gx = W * 0.64, gy = horY - 46;
+        ctx.fillStyle = "#b91c1c";
+        ctx.fillRect(gx, gy + 14, 96, 32);
+        ctx.fillStyle = "#1e293b";
+        ctx.beginPath();
+        ctx.moveTo(gx - 10, gy + 14); ctx.lineTo(gx + 48, gy - 6); ctx.lineTo(gx + 106, gy + 14);
+        ctx.closePath(); ctx.fill();
+      }
+
+      const bCols = isNight ? ["#090f1d", "#0f172a", "#111827"] : ["#1e293b", "#334155", "#475569", "#1e3a5f"];
+      for (let i = 0; i < 22; i++) {
+        const bx = ((i * 73 + Math.floor(sim.distM * 0.02)) % (W + 120)) - 60;
+        const bw = 26 + (i % 4) * 14;
+        const bh = 38 + ((i * 29) % 92);
+        const by = horY - bh;
+        ctx.fillStyle = bCols[i % bCols.length];
+        ctx.fillRect(bx, by, bw, bh);
+        if (i % 3 === 0) ctx.fillRect(bx + 5, by - 14, bw - 10, 14);
+        else if (i % 4 === 1) {
+          ctx.beginPath(); ctx.moveTo(bx - 2, by); ctx.lineTo(bx + bw * 0.5, by - 13); ctx.lineTo(bx + bw + 2, by); ctx.closePath(); ctx.fill();
+        }
+        ctx.fillStyle = isNight ? "rgba(253,224,71,0.55)" : "rgba(186,230,253,0.28)";
+        for (let wy = by + 6; wy < horY - 6; wy += 9) {
+          for (let wx = bx + 4; wx < bx + bw - 5; wx += 7) {
+            if ((wx + wy + i) % 3 !== 0) ctx.fillRect(wx, wy, 3, 5);
+          }
+        }
+      }
+
+      ctx.fillStyle = "#1e293b";
+      ctx.fillRect(0, horY, W, H - horY);
+    }
+
+    const zSteps = [1100, 850, 650, 500, 380, 290, 220, 165, 125, 92, 68, 48, 34, 23, 15, 9, 4];
+    for (let i = 0; i < zSteps.length - 1; i++) {
+      const gFar = getTrackGeometry(W, H, zSteps[i]);
+      const gNear = getTrackGeometry(W, H, zSteps[i + 1]);
+
+      ctx.fillStyle = inTunnel ? "#111827" : "#27303f";
+      ctx.beginPath();
+      ctx.moveTo(gFar.ownCenterX - gFar.gaugeHalf * 1.45, gFar.y);
+      ctx.lineTo(singleTrack ? (gFar.ownCenterX + gFar.gaugeHalf * 1.45) : (gFar.oppCenterX + gFar.gaugeHalf * 1.45), gFar.y);
+      ctx.lineTo(singleTrack ? (gNear.ownCenterX + gNear.gaugeHalf * 1.45) : (gNear.oppCenterX + gNear.gaugeHalf * 1.45), gNear.y);
+      ctx.lineTo(gNear.ownCenterX - gNear.gaugeHalf * 1.45, gNear.y);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = Math.max(1.2, 3.8 * gNear.scale);
+      ctx.beginPath();
+      ctx.moveTo(gFar.ownCenterX - gFar.gaugeHalf, gFar.y);
+      ctx.lineTo(gNear.ownCenterX - gNear.gaugeHalf, gNear.y);
+      ctx.moveTo(gFar.ownCenterX + gFar.gaugeHalf, gFar.y);
+      ctx.lineTo(gNear.ownCenterX + gNear.gaugeHalf, gNear.y);
+
+      if (!singleTrack) {
+        ctx.moveTo(gFar.oppCenterX - gFar.gaugeHalf, gFar.y);
+        ctx.lineTo(gNear.oppCenterX - gNear.gaugeHalf, gNear.y);
+        ctx.moveTo(gFar.oppCenterX + gFar.gaugeHalf, gFar.y);
+        ctx.lineTo(gNear.oppCenterX + gNear.gaugeHalf, gNear.y);
+      }
+      ctx.stroke();
+
+      if (r.powerSystem === "third_rail") {
+        ctx.strokeStyle = "#f97316";
+        ctx.lineWidth = Math.max(1.2, 3.2 * gNear.scale);
+        ctx.beginPath();
+        ctx.moveTo(gFar.ownCenterX + gFar.gaugeHalf * 1.24, gFar.y - 2 * gFar.scale);
+        ctx.lineTo(gNear.ownCenterX + gNear.gaugeHalf * 1.24, gNear.y - 2 * gNear.scale);
+        if (!singleTrack) {
+          ctx.moveTo(gFar.oppCenterX - gFar.gaugeHalf * 1.24, gFar.y - 2 * gFar.scale);
+          ctx.lineTo(gNear.oppCenterX - gNear.gaugeHalf * 1.24, gNear.y - 2 * gNear.scale);
+        }
+        ctx.stroke();
+      } else if (r.powerSystem === "overhead") {
+        ctx.strokeStyle = "rgba(203,213,225,0.42)";
+        ctx.lineWidth = Math.max(0.8, 1.5 * gNear.scale);
+        ctx.beginPath();
+        ctx.moveTo(gFar.ownCenterX, gFar.catenaryY);
+        ctx.lineTo(gNear.ownCenterX, gNear.catenaryY);
+        if (!singleTrack) {
+          ctx.moveTo(gFar.oppCenterX, gFar.catenaryY);
+          ctx.lineTo(gNear.oppCenterX, gNear.catenaryY);
+        }
+        ctx.stroke();
+      }
+    }
+
+    const firstSleeperZ = 4 + (4 - (sim.distM % 4));
+    for (let sz = firstSleeperZ; sz <= 420; sz += 4) {
+      const gs = getTrackGeometry(W, H, sz);
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = Math.max(1.2, 3.8 * gs.scale);
+      ctx.beginPath();
+      ctx.moveTo(gs.ownCenterX - gs.gaugeHalf * 1.28, gs.y);
+      ctx.lineTo(gs.ownCenterX + gs.gaugeHalf * 1.28, gs.y);
+      if (!singleTrack) {
+        ctx.moveTo(gs.oppCenterX - gs.gaugeHalf * 1.28, gs.y);
+        ctx.lineTo(gs.oppCenterX + gs.gaugeHalf * 1.28, gs.y);
+      }
+      ctx.stroke();
+    }
+
+    if (!inTunnel) {
+      drawViaductAndTruss(ctx, W, H, currSt, singleTrack, isNight);
+      if (r.powerSystem === "overhead") {
+        const firstMastZ = 15 + (60 - (sim.distM % 60));
+        for (let mz = firstMastZ; mz <= 750; mz += 60) {
+          const gm = getTrackGeometry(W, H, mz);
+          const mx = gm.ownCenterX - gm.gaugeHalf * 1.55;
+          ctx.strokeStyle = "#475569";
+          ctx.lineWidth = Math.max(1.5, 4.5 * gm.scale);
+          ctx.beginPath();
+          ctx.moveTo(mx, gm.y);
+          ctx.lineTo(mx, gm.catenaryY - 12 * gm.scale);
+          ctx.lineTo(singleTrack ? (gm.ownCenterX + gm.gaugeHalf * 1.3) : (gm.oppCenterX + gm.gaugeHalf * 1.3), gm.catenaryY - 8 * gm.scale);
+          ctx.stroke();
+        }
+      }
+    }
+
+    const nearStation = (remStop < 290 || sim.segPos < 180);
+    if (nearStation) {
+      drawUltraRealisticStation(ctx, W, H, r, currSt, nextSt, remStop, isNight, singleTrack);
+    }
+
+    if (!singleTrack && sim.oncoming.active && sim.oncoming.z > 6 && sim.oncoming.z < 1150) {
+      draw3DTrainOnTrack(ctx, W, H, sim.oncoming.model, sim.oncoming.z, 5, "opp", sim.distM * 0.35, isNight, isRaining, sim.oncoming.speed);
+    }
+
+    if (sim.overtake.active) {
+      draw3DTrainOnTrack(ctx, W, H, sim.overtake.model, Math.max(12, sim.overtake.trainZ), 6, "opp", performance.now() * 0.04, isNight, isRaining, 130);
+    }
+
+    const sigZ = nearStation ? Math.max(24, Math.min(260, remStop + 32)) : (180 + (320 - (sim.distM % 320)));
+    const fSig = getTrackGeometry(W, H, sigZ);
+    const sigX = fSig.ownCenterX + fSig.gaugeHalf * (singleTrack ? 1.52 : 4.25);
+    const isFinalTerminal = (sim.stIdx >= sts.length - 2 && getNextStopStation() === sts[sts.length - 1] && remStop < 280);
+    const sigLabel = nearStation ? `出発 ${currSt.track}` : `第${(Math.floor(sim.distM / 320) % 4) + 1}閉塞`;
+    const jRoute = (currSt.junctionRoute || nextSt.junctionRoute || "");
+
+    if (sigZ > 140) {
+      const repZ = sigZ - 95;
+      const fRep = getTrackGeometry(W, H, repZ);
+      const repX = fRep.ownCenterX + fRep.gaugeHalf * (singleTrack ? 1.48 : 4.18);
+      drawRepeaterSignal(ctx, repX, fRep.y, fRep.scale, sim.signal);
+    }
+
+    drawJapaneseSignal(ctx, sigX, fSig.y, fSig.scale, sim.signal, sigLabel, jRoute, isFinalTerminal);
+
+    if (isFinalTerminal && remStop < 220) {
+      const zBuf = Math.max(12, remStop + 18);
+      const fBuf = getTrackGeometry(W, H, zBuf);
+      const bx = fBuf.ownCenterX;
+      const bw = fBuf.gaugeHalf * 2.2;
+      const bh = 24 * fBuf.scale + 8;
+      ctx.fillStyle = "#facc15";
+      ctx.fillRect(bx - bw * 0.5, fBuf.y - bh, bw, bh);
+      ctx.fillStyle = "#0f172a";
+      for (let st = -bw * 0.45; st < bw * 0.45; st += Math.max(6, 12 * fBuf.scale)) {
+        ctx.fillRect(bx + st, fBuf.y - bh, Math.max(3, 6 * fBuf.scale), bh);
+      }
+      ctx.fillStyle = "#ef4444";
+      ctx.beginPath(); ctx.arc(bx, fBuf.y - bh - 5 * fBuf.scale, Math.max(3, 5 * fBuf.scale), 0, Math.PI * 2); ctx.fill();
+    }
+
+    if (isRaining) {
+      ctx.strokeStyle = "rgba(186,230,253,0.48)";
+      ctx.lineWidth = 1.3;
+      for (let i = 0; i < 48; i++) {
+        const rd = sim.raindrops[i];
+        rd.y = (rd.y + rd.spd * 0.025) % 1;
+        const rx = rd.x * W, ry = rd.y * H;
+        ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + rd.len); ctx.stroke();
+      }
+      const wAng = Math.sin(performance.now() * 0.006) * 0.65;
+      [W * 0.34, W * 0.60].forEach(wx => {
+        ctx.save(); ctx.translate(wx, H - 14); ctx.rotate(wAng);
+        ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -H * 0.32); ctx.stroke();
+        ctx.restore();
+      });
+    }
+
+    ctx.strokeStyle = "#060a12";
+    ctx.lineWidth = 12;
+    ctx.strokeRect(0, 0, W, H);
+  }
+
+  /* =========================================================
+     9. 60FPS PHYSICS + 33MS HEARTBEAT LOOP
+     ========================================================= */
+  let smoothFps = 60;
+  function stepPhysics(dt) {
+    if (!sim.inGame || sim.isMenuOpen) return;
+    const r = getRoute();
+    const sts = getDirObj().sts;
+
+    if (sim.safety.active) {
+      sim.safety.timer -= dt;
+      document.getElementById("eventBanner").textContent = `🚨 安全確認（信号 R・ATS強制EB）残り ${Math.max(0, Math.ceil(sim.safety.timer))}秒`;
+      if (sim.safety.timer <= 0) {
+        sim.safety.active = false;
+        if (sim.notch === -8) sim.notch = 0;
+        document.getElementById("eventBanner").style.display = "none";
+      }
+    }
+
+    if (sim.overtake.active) {
+      sim.overtake.timer -= dt;
+      sim.overtake.trainZ -= 140 * dt;
+      if (sim.overtake.trainZ < -60) sim.overtake.trainZ = 950;
+      if (sim.overtake.timer <= 0) {
+        sim.overtake.active = false;
+        document.getElementById("eventBanner").style.display = "none";
+        showToast("🟢 通過待ち完了！出発信号 進行（G）");
+      }
+    }
+
+    let accel = 0;
+    if (sim.safety.active || sim.overtake.active || (sim.doorsOpen && sim.vKmh < 0.5)) {
+      accel = sim.vKmh > 0 ? -r.brk * 1.4 : 0;
+    } else if (sim.notch > 0) {
+      accel = (sim.notch / 4) * r.acc;
+    } else if (sim.notch === -8) {
+      accel = -r.brk * 1.65;
+    } else if (sim.notch < 0) {
+      accel = (sim.notch / 7) * r.brk;
+    } else {
+      accel = sim.vKmh > 0 ? -0.13 : 0;
+    }
+
+    sim.vKmh = Math.max(0, Math.min(r.maxSpd, sim.vKmh + accel * dt));
+    const mps = sim.vKmh / 3.6;
+    const dDist = mps * dt;
+    sim.segPos += dDist;
+    sim.distM += dDist;
+
+    sim.jointAccum += dDist;
+    if (sim.jointAccum >= r.jointPitch) {
+      sim.jointAccum %= r.jointPitch;
+      playJointClick(sim.vKmh);
+    }
+
+    if (isBlockSingleTrack()) {
+      sim.oncoming.active = false;
+    } else {
+      if (!sim.oncoming.active && Math.random() < 0.008) spawnOncomingTrain();
+      if (sim.oncoming.active) {
+        sim.oncoming.z -= (mps + sim.oncoming.speed / 3.6) * dt;
+        if (sim.oncoming.z < -120) sim.oncoming.active = false;
+      }
+    }
+
+    const rem = getRemainingToNextStop();
+    if (rem > 180 && rem < 460 && sim.vKmh > 12 && !sim.approachMelPlayed) {
+      sim.approachMelPlayed = true;
+      playApproachMelody(true);
+    }
+    if (rem > 40 && rem < 320 && sim.vKmh > 12 && !sim.approachPAPlayed) {
+      sim.approachPAPlayed = true;
+      triggerOnboardPA(true);
+    }
+
+    if (sim.stIdx < sts.length - 1) {
+      const nextEntry = sts[sim.stIdx + 1];
+      const segLen = nextEntry.dist || 1800;
+
+      if (!nextEntry.stop && sim.segPos >= segLen) {
+        sim.segPos -= segLen;
+        sim.stIdx++;
+        renderDriverStaff();
+        showToast(`💨 ${nextEntry.name} 駅通過（${sim.vKmh.toFixed(0)} km/h）`);
+      } else if (nextEntry.stop && sim.segPos >= segLen - 35 && sim.vKmh < 1.2 && !sim.doorsOpen) {
+        const err = sim.segPos - segLen;
+        sim.vKmh = 0;
+        sim.notch = 0;
+        sim.stIdx++;
+        sim.segPos = 0;
+        sim.doorsOpen = true;
+        sim.doorAnim = 1.0;
+        sim.approachMelPlayed = false;
+        sim.approachPAPlayed = false;
+        playDoorSound(true);
+        renderDriverStaff();
+
+        const arrivedSt = sts[sim.stIdx];
+        if (arrivedSt && arrivedSt.refuge && (opts.lineId === "jr_local_67" || opts.lineId === "kintetsu_nara_local")) {
+          triggerOvertakeWait();
+        } else if (arrivedSt && arrivedSt.splitHineno) {
+          triggerOnboardPA(false);
+          showToast("🔗 日根野駅 到着：4両＋4両 分割・併合イベント！");
+        } else if (Math.random() < 0.04) {
+          triggerSafetyCheck();
+        } else {
+          showToast(`🚉 ${arrivedSt.name} 到着（停止誤差 ${err >= 0 ? "+" : ""}${err.toFixed(2)}m）`);
+        }
+      }
+    }
+
+    updateTractionAudio(sim.vKmh, sim.notch, sim.paActive);
+    syncHUD();
+  }
+
+  /* =========================================================
+     10. SAFE CROSS-PLATFORM EVENT WIRING (iOS / ANDROID / PC)
+     ========================================================= */
+  bindSafeTap(document.getElementById("tabJR"), () => {
+    opts.menuFilter = "jr";
+    if (ROUTES[opts.lineId].cat !== "jr") opts.lineId = "225_shinkaisoku";
+    document.getElementById("tabJR").className = "mtab act-jr";
+    document.getElementById("tabKintetsu").className = "mtab";
+    document.getElementById("tabMetro").className = "mtab";
+    renderMenuCards(); populateMenuStations(); updateMenuDirButtons();
+  });
+  bindSafeTap(document.getElementById("tabKintetsu"), () => {
+    opts.menuFilter = "kintetsu";
+    if (ROUTES[opts.lineId].cat !== "kintetsu") opts.lineId = "kintetsu_hinotori";
+    document.getElementById("tabJR").className = "mtab";
+    document.getElementById("tabKintetsu").className = "mtab act-kintetsu";
+    document.getElementById("tabMetro").className = "mtab";
+    renderMenuCards(); populateMenuStations(); updateMenuDirButtons();
+  });
+  bindSafeTap(document.getElementById("tabMetro"), () => {
+    opts.menuFilter = "metro";
+    if (ROUTES[opts.lineId].cat !== "metro") opts.lineId = "metro_midosuji";
+    document.getElementById("tabJR").className = "mtab";
+    document.getElementById("tabKintetsu").className = "mtab";
+    document.getElementById("tabMetro").className = "mtab act-metro";
+    renderMenuCards(); populateMenuStations(); updateMenuDirButtons();
+  });
+
+  bindSafeTap(document.getElementById("menuDirDown"), () => {
+    opts.dir = "down"; updateMenuDirButtons(); populateMenuStations(); renderMenuSidePreview();
+  });
+  bindSafeTap(document.getElementById("menuDirUp"), () => {
+    opts.dir = "up"; updateMenuDirButtons(); populateMenuStations(); renderMenuSidePreview();
+  });
+  document.getElementById("menuWeather").addEventListener("change", renderMenuSidePreview);
+
+  bindSafeTap(document.getElementById("btnMenuVoiceTest"), () => {
+    unlockSpeech();
+    speakFemale("onboard", "📢【女性声試聴】",
+      "本日も、JR西日本・近鉄・Osaka Metroをご利用いただきまして、ありがとうございます。",
+      "Thank you for riding with us.", false);
+  });
+  bindSafeTap(document.getElementById("btnStartSim"), startFromMenu);
+
+  // Cab Controls
+  bindSafeTap(document.getElementById("btnFastGo"), () => {
+    if (sim.doorsOpen && sim.vKmh < 0.8) triggerPowerOrDepart(2);
+    else setNotch(Math.min(4, Math.max(1, sim.notch + 1)));
+  });
+
+  bindSafeTap(document.getElementById("simCanvas"), () => {
+    if (sim.inGame && !sim.isMenuOpen && sim.vKmh < 0.8) triggerPowerOrDepart(2);
+  });
+
+  document.querySelectorAll("#notchButtons .n-btn").forEach(btn => {
+    bindSafeTap(btn, () => setNotch(Number(btn.dataset.n)));
+  });
+
+  // Vertical Master Controller Lever Drag (#mcTrack)
+  const mcTrack = document.getElementById("mcTrack");
+  let draggingMC = false;
+  function updateMCFromClientY(clientY) {
+    const rect = mcTrack.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
+    const n = Math.round(4 - ratio * 12);
+    setNotch(n);
+  }
+  mcTrack.addEventListener("touchstart", (e) => {
+    if (e.cancelable) e.preventDefault();
+    draggingMC = true;
+    if (e.touches && e.touches[0]) updateMCFromClientY(e.touches[0].clientY);
+  }, { passive: false });
+  mcTrack.addEventListener("touchmove", (e) => {
+    if (!draggingMC) return;
+    if (e.cancelable) e.preventDefault();
+    if (e.touches && e.touches[0]) updateMCFromClientY(e.touches[0].clientY);
+  }, { passive: false });
+  mcTrack.addEventListener("touchend", () => { draggingMC = false; });
+
+  mcTrack.addEventListener("mousedown", (e) => {
+    draggingMC = true;
+    updateMCFromClientY(e.clientY);
+  });
+  window.addEventListener("mousemove", (e) => {
+    if (draggingMC) updateMCFromClientY(e.clientY);
+  });
+  window.addEventListener("mouseup", () => { draggingMC = false; });
+
+  // Quick Cab Action Buttons
+  bindSafeTap(document.getElementById("btnDoor"), () => {
+    if (sim.vKmh > 1.0) { showToast("⚠ 走行中はドア操作できません"); return; }
+    sim.doorsOpen = !sim.doorsOpen;
+    sim.doorAnim = sim.doorsOpen ? 1.0 : 0.0;
+    playDoorSound(sim.doorsOpen);
+    syncHUD();
+    const snd = getRoute().doorType === "pneumatic" ? "（空気式プシュー音）" : "（電動ドア）";
+    showToast(sim.doorsOpen ? `🚪 開扉 ${snd}` : `✅ 閉扉 ${snd}`);
+  });
+  bindSafeTap(document.getElementById("btnApproachMel"), () => playApproachMelody(true));
+  bindSafeTap(document.getElementById("btnDepartMel"), () => playDepartureMelody(true));
+  bindSafeTap(document.getElementById("btnOnboardPA"), () => triggerOnboardPA(false));
+  bindSafeTap(document.getElementById("btnStationPA"), () => triggerStationPA());
+  bindSafeTap(document.getElementById("btnHorn"), triggerHorn);
+  bindSafeTap(document.getElementById("btnMHorn"), playMusicHorn);
+  bindSafeTap(document.getElementById("btnWeather"), () => {
+    const order = ["clear", "rain", "evening", "night"];
+    opts.weather = order[(order.indexOf(opts.weather) + 1) % order.length];
+    const lbl = opts.weather === "clear" ? "☀️ 晴れ" : (opts.weather === "rain" ? "🌧️ 雨天" : (opts.weather === "evening" ? "🌇 夕暮れ" : "🌙 夜間"));
+    showToast(`天候・時間切替: ${lbl}`);
+  });
+  bindSafeTap(document.getElementById("btnBackMenu"), openMenu);
+
+  // Driver Timetable Toggle
+  bindSafeTap(document.getElementById("staffHeaderToggle"), () => {
+    opts.staffExpanded = !opts.staffExpanded;
+    const p = document.getElementById("cabStaffPanel");
+    p.classList.toggle("expanded", opts.staffExpanded);
+    document.getElementById("staffExpandLbl").textContent = opts.staffExpanded ? "縮小 ⤡" : "拡大 ⤢";
+  });
+
+  // Voice Settings Modal
+  bindSafeTap(document.getElementById("btnVoiceCfg"), () => {
+    refreshVoices();
+    const sel = document.getElementById("voiceSelect");
+    sel.innerHTML = "";
+    const ja = cachedVoices.filter(v => (v.lang || "").toLowerCase().startsWith("ja") && !MALE_BLACKLIST.test(v.name));
+    const pool = ja.length ? ja : cachedVoices;
+    if (!pool.length) sel.add(new Option("標準女性アナウンサー音声（自動最適化）", ""));
+    else pool.forEach(v => sel.add(new Option(`${v.name} (${v.lang})`, v.name)));
+    if (opts.voiceName) sel.value = opts.voiceName;
+    document.getElementById("voiceModal").style.display = "flex";
+  });
+  bindSafeTap(document.getElementById("btnCloseVoiceModal"), () => {
+    document.getElementById("voiceModal").style.display = "none";
+  });
+  document.getElementById("voiceSelect").addEventListener("change", (e) => { opts.voiceName = e.target.value; });
+  document.querySelectorAll("#voicePitchRow .v-pitch-btn").forEach(btn => {
+    bindSafeTap(btn, () => {
+      opts.voicePitch = Number(btn.dataset.pitch) || 1.35;
+      document.querySelectorAll("#voicePitchRow .v-pitch-btn").forEach(b => b.classList.toggle("act", b === btn));
+    });
+  });
+  bindSafeTap(document.getElementById("btnModalVoiceTest"), () => {
+    unlockSpeech();
+    speakFemale("onboard", "📢【女性声テスト再生】",
+      "まもなく、大和西大寺、大和西大寺です。京都線、橿原線はお乗り換えです。",
+      "We will soon arrive at Yamato-Saidaiji. Please change here for the Kyoto and Kashihara lines.", false);
+  });
+
+  // PC Keyboard Controls
+  window.addEventListener("keydown", (e) => {
+    if (sim.isMenuOpen) {
+      if (e.key === "Enter") startFromMenu();
+      return;
+    }
+    if (e.key === "w" || e.key === "W" || e.key === "ArrowUp") setNotch(sim.notch + 1);
+    else if (e.key === "s" || e.key === "S" || e.key === "ArrowDown") setNotch(sim.notch - 1);
+    else if (e.key === " ") { e.preventDefault(); triggerPowerOrDepart(2); }
+    else if (e.key === "b" || e.key === "B") triggerOnboardPA(false);
+    else if (e.key === "n" || e.key === "N") triggerStationPA();
+    else if (e.key === "h" || e.key === "H") triggerHorn();
+    else if (e.key === "m" || e.key === "M") playMusicHorn();
+    else if (e.key === "t" || e.key === "T") document.getElementById("staffHeaderToggle").click();
+  });
+
+  // Boot & Dual Ticker (requestAnimationFrame + 33ms setInterval fallback)
+  function boot() {
+    resize();
+    openMenu();
+    let prev = performance.now();
+    let lastBeat = prev;
+    const tick = (now) => {
+      lastBeat = now;
+      const dt = Math.min(0.05, Math.max(0.001, (now - prev) / 1000));
+      prev = now;
+      smoothFps = smoothFps * 0.92 + (1 / dt) * 0.08;
+      const badge = document.getElementById("deckSafetyBadge");
+      if (badge) {
+        const r = getRoute();
+        const sys = r.cat === "kintetsu" ? "Kintetsu-ATS" : (r.isMetro ? "CS-ATC" : "ATS-P");
+        badge.textContent = `${sys} [${sim.signal}] | ${Math.round(smoothFps)}fps`;
+      }
+      stepPhysics(dt);
+      if (sim.inGame && !sim.isMenuOpen) renderCabView();
+    };
+    const loop = (now) => {
+      tick(now);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+    setInterval(() => {
+      const now = performance.now();
+      if (now - lastBeat > 60) tick(now);
+    }, 33);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
+</script>
+</body>
+</html>
+これでゲーム作りたいURL欲しい
